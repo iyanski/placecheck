@@ -83,7 +83,7 @@ function Directory() {
         <Section id="regions" title="Browse by region" status="live" meta="PSGC 3Q 2026" sources={[BOUNDARY_SRC]}>
           <Async value={regs} loading="Loading regions">
             {(rs) => (
-              <ul className="m-0 grid list-none grid-cols-3 gap-x-8 p-0 max-lg:grid-cols-2 max-[620px]:grid-cols-1">
+              <ul className="m-0 grid list-none grid-cols-3 gap-x-8 p-0 max-lg:grid-cols-2 max-sm:grid-cols-1">
                 {rs.map((r) => (
                   <li key={r.psgc} className="border-b border-ed-rule">
                     <Link href={placesUrl(r.psgc)} className="flex items-baseline justify-between gap-3 py-2.5 text-[15px] text-ed-ink no-underline hover:text-ed-navy">
@@ -160,7 +160,7 @@ function RegionBody({ region }: { region: DirEntry }) {
       <Section id="areas" title="Provinces and districts" status="live" sources={[BOUNDARY_SRC]}>
         <Async value={provs} loading="Loading provinces">
           {(ps) => (
-            <ul className="m-0 grid list-none grid-cols-3 gap-x-8 p-0 max-lg:grid-cols-2 max-[620px]:grid-cols-1">
+            <ul className="m-0 grid list-none grid-cols-3 gap-x-8 p-0 max-lg:grid-cols-2 max-sm:grid-cols-1">
               {ps.map((p) => (
                 <li key={p.psgc} className="border-b border-ed-rule">
                   <Link href={placesUrl(region.psgc, p.psgc)} className="flex items-baseline justify-between gap-3 py-2.5 text-[15px] text-ed-ink no-underline hover:text-ed-navy">

@@ -52,12 +52,24 @@ export function SectionTabs({ children }: { children: ReactNode }) {
     if (a && bar.current) bar.current.scrollTo({ left: a.offsetLeft - 16, behavior: 'smooth' });
   }, [active]);
 
+  // Fade the row's right edge while more tabs sit off-screen, so a phone reader knows it scrolls.
+  const [more, setMore] = useState(false);
+  const edge = () => {
+    const b = bar.current;
+    if (b) setMore(b.scrollLeft + b.clientWidth < b.scrollWidth - 4);
+  };
+  useEffect(() => {
+    edge();
+    addEventListener('resize', edge);
+    return () => removeEventListener('resize', edge);
+  }, [tabs]);
+
   return (
     <>
       {tabs.length > 1 && (
         <nav aria-label="Sections" className="sticky top-0 z-20 border-b border-ed-rule bg-ed-paper/95 backdrop-blur-sm">
           <Wrap>
-            <ul ref={bar} className="m-0 flex list-none gap-1 overflow-x-auto p-0 [scrollbar-width:none]">
+            <ul ref={bar} onScroll={edge} className={`m-0 flex list-none gap-1 overflow-x-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${more ? '[mask-image:linear-gradient(to_right,#000_calc(100%-40px),transparent)]' : ''}`}>
               {tabs.map((t) => (
                 <li key={t.id} data-id={t.id} className="shrink-0">
                   <a href={`#${t.id}`} aria-current={active === t.id ? 'location' : undefined}

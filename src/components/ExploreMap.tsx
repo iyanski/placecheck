@@ -219,6 +219,18 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
   const [shown, setShown] = useState<Metric[]>([]);
   const [selected, setSelected] = useState<Area | null>(null);
   const [towns, setTowns] = useState<Area[] | null>(null);
+  // The layer row scrolls on a phone; fade its right edge while more layers sit off-screen.
+  const tabs = useRef<HTMLFieldSetElement>(null);
+  const [more, setMore] = useState(false);
+  const edge = () => {
+    const f = tabs.current;
+    if (f) setMore(f.scrollLeft + f.clientWidth < f.scrollWidth - 4);
+  };
+  useEffect(() => {
+    edge();
+    addEventListener('resize', edge);
+    return () => removeEventListener('resize', edge);
+  }, [shown]);
 
   // Handlers registered once read the latest state through this ref.
   const live = useRef({ selected, towns, provinces, metric });
@@ -409,12 +421,13 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
       <div className="relative min-h-0 max-md:h-[62svh] max-md:min-h-[380px]">
         {/* MapLibre makes its container position: relative, so the absolute box wraps it. */}
         <div className="absolute inset-0"><div ref={el} className="h-full w-full" role="img" aria-label={`Map of the Philippines shaded by ${scale.title.toLowerCase()}${selected ? `, showing the towns of ${selected.name}` : ', by province'}. The list beside it has the same figures.`} /></div>
-        <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-start gap-2">
-          <fieldset className="pointer-events-auto m-0 flex max-w-[calc(100vw-72px)] overflow-x-auto border border-ed-ink bg-ed-paper p-0 [scrollbar-width:none]">
+        {/* right-14 keeps the layer row clear of the zoom buttons; on a phone the row scrolls sideways. */}
+        <div className="pointer-events-none absolute left-3 right-14 top-3 flex flex-col items-start gap-2 max-md:left-2 max-md:right-12 max-md:top-2">
+          <fieldset ref={tabs} onScroll={edge} className={`pointer-events-auto m-0 flex min-w-0 max-w-full overflow-x-auto overscroll-x-contain border border-ed-ink bg-ed-paper p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${more ? '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]' : ''}`}>
             <legend className="sr-only">Shade the map by</legend>
             {([...shown, 'crime', 'density'] as Metric[]).map((k) => (
               <label key={k} className={`shrink-0 cursor-pointer px-3 py-1.5 text-[13px] font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ed-navy ${metric === k ? 'bg-ed-navy-ink text-white' : 'text-ed-ink hover:bg-ed-navy-tint'}`}>
-                <input type="radio" name="metric" value={k} checked={metric === k} onChange={() => setMetric(k)} className="sr-only" />
+                <input type="radio" name="metric" value={k} checked={metric === k} onChange={(e) => { setMetric(k); e.currentTarget.parentElement?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }} className="sr-only" />
                 {LABEL[k]}
               </label>
             ))}

@@ -103,6 +103,8 @@ const COVERS: { topic: string; status: Status; what: string }[] = [
   { topic: 'Crime', status: 'context', what: 'Regional crime rates, clearance and perceived safety. The PNP publishes no open figures below the region.' },
 ];
 
+/** The phone sheet's lede: one line, so the map stays in view behind it. */
+const HOME_LEDE_SHORT = 'Schools, transport, flood risk and more for any address in the Philippines, with every source named.';
 export const HOME_LEDE = 'Schools, transport, shops and health care nearby, plus population, flood and landslide risk and crime context, for any address in the Philippines. Every figure names its source, and where open data doesn’t exist yet, the report says so.';
 
 const INTRO_KEY = 'placecheck:intro-seen';
@@ -137,20 +139,23 @@ function Home() {
       </section>
 
       <IntroDialog open={intro} onClose={closeIntro}>
-        <h2 id="intro-h" className="m-0 pr-10 font-serif-ed text-[clamp(30px,4.5vw,52px)] font-bold leading-none tracking-[-0.02em] text-white max-md:text-[26px]">What’s it like to live here?</h2>
-        <p className="m-0 mt-4 max-w-measure text-lg leading-relaxed text-white/85 max-md:mt-2.5 max-md:text-[15px]">{HOME_LEDE}</p>
-        <div className="mt-7 max-md:mt-5">
+        <h2 id="intro-h" className="m-0 pr-12 font-serif-ed text-[clamp(30px,4.5vw,52px)] font-bold leading-none tracking-[-0.02em] text-white max-md:pr-11 max-md:text-[24px] max-md:leading-tight">What’s it like to live here?</h2>
+        <p className="m-0 mt-4 max-w-measure text-lg leading-relaxed text-white/85 max-md:hidden">{HOME_LEDE}</p>
+        <p className="m-0 mt-2 text-[15px] leading-snug text-white/85 md:hidden">{HOME_LEDE_SHORT}</p>
+        <div className="mt-7 max-md:mt-4">
           <SearchBox big tone="navy" value={q} busy={false} onChange={setQ} onSubmit={(t) => t.trim() && navigate(searchUrl(t))} onPick={(p) => navigate(reportUrl(p))} />
         </div>
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          <span className="font-mono-ed text-[11px] uppercase tracking-[0.14em] text-white/70">Try</span>
+        {/* On a phone the examples are one row that scrolls sideways, bleeding to the sheet's edges. */}
+        <div className="mt-5 flex flex-wrap items-center gap-2 max-md:-mx-[18px] max-md:mt-3.5 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-[18px] max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+          <span className="shrink-0 font-mono-ed text-[11px] uppercase tracking-[0.14em] text-white/70">Try</span>
           {EXAMPLES.map((x) => (
-            <Link key={x} href={searchUrl(x)} className="border border-white/50 px-3 py-1 text-[14px] text-white no-underline hover:border-white hover:bg-white/10">{x}</Link>
+            <Link key={x} href={searchUrl(x)} className="shrink-0 whitespace-nowrap border border-white/50 px-3 py-1 text-[14px] text-white no-underline hover:border-white hover:bg-white/10 max-md:text-[13px]">{x}</Link>
           ))}
         </div>
-        <div className="mt-7 border-t border-white/25 pt-5 max-md:mt-5">
-          <button type="button" onClick={closeIntro} className="cursor-pointer border-0 bg-transparent p-0 text-[15px] font-semibold text-white underline underline-offset-4 hover:no-underline">
-            Or explore the map of schools, amenities and crime →
+        <div className="mt-7 border-t border-white/25 pt-5 max-md:mt-4 max-md:pt-3.5">
+          <button type="button" onClick={closeIntro} className="cursor-pointer border-0 bg-transparent p-0 text-left text-[15px] font-semibold text-white underline underline-offset-4 hover:no-underline max-md:text-[14px]">
+            <span className="max-md:hidden">Or explore the map of schools, amenities and crime →</span>
+            <span className="md:hidden">Or explore the map →</span>
           </button>
         </div>
       </IntroDialog>
@@ -159,7 +164,7 @@ function Home() {
         <section aria-labelledby="covers-h">
           <h2 id="covers-h" className="font-serif-ed text-[24px] font-semibold tracking-[-0.01em] text-ed-ink max-md:text-[20px]">What a report covers</h2>
           <p className="mt-3 max-w-measure text-[17px] leading-relaxed text-ed-ink-2">Each section carries a tag saying how close the figure gets to your address.</p>
-          <div className="mt-6 grid grid-cols-3 gap-x-8 gap-y-8 max-lg:grid-cols-2 max-[620px]:grid-cols-1">
+          <div className="mt-6 grid grid-cols-3 gap-x-8 gap-y-8 max-lg:grid-cols-2 max-sm:grid-cols-1">
             {COVERS.map((c) => (
               <div key={c.topic} className="border-t-2 border-ed-ink pt-4">
                 <div className="flex flex-wrap items-center gap-3">
@@ -178,7 +183,7 @@ function Home() {
             <ArrowLink href="/places/" className="text-[15px] md:ml-auto">All places</ArrowLink>
           </div>
           {regs === null ? <div className="mt-4"><Loading>Loading regions…</Loading></div> : (
-            <ul className="m-0 mt-6 grid list-none grid-cols-3 gap-x-8 p-0 max-lg:grid-cols-2 max-[620px]:grid-cols-1">
+            <ul className="m-0 mt-6 grid list-none grid-cols-3 gap-x-8 p-0 max-lg:grid-cols-2 max-sm:grid-cols-1">
               {regs.map((r) => (
                 <li key={r.psgc} className="border-b border-ed-rule">
                   <Link href={placesUrl(r.psgc)} className="block py-2.5 text-[15px] text-ed-ink no-underline hover:text-ed-navy">{r.name}</Link>
@@ -222,10 +227,10 @@ function IntroDialog({ open, onClose, children }: { open: boolean; onClose: () =
     <dialog ref={ref} aria-labelledby="intro-h" open={typeof document === 'undefined' ? open : undefined}
       onClose={onClose}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className="m-auto w-[min(920px,calc(100%-32px))] max-w-none border-0 bg-ed-navy-2 p-0 text-white backdrop:bg-ed-ink/55 max-md:mb-0 max-md:max-h-[88svh] max-md:w-full max-md:overflow-y-auto">
-      <div className="relative px-12 py-12 max-md:px-[18px] max-md:pb-8 max-md:pt-6">
+      className="m-auto w-[min(920px,calc(100%-32px))] max-w-none border-0 bg-ed-navy-2 p-0 text-white backdrop:bg-ed-ink/55 max-md:mb-0 max-md:max-h-[80svh] max-md:w-full max-md:overflow-y-auto">
+      <div className="relative px-12 py-12 max-md:px-[18px] max-md:pb-[max(20px,env(safe-area-inset-bottom))] max-md:pt-5">
         <button type="button" onClick={onClose} aria-label="Close and explore the map"
-          className="absolute right-4 top-4 grid size-10 cursor-pointer place-items-center border border-white/40 bg-transparent text-white hover:bg-white/10 max-md:right-3 max-md:top-3">
+          className="absolute right-4 top-4 grid size-10 cursor-pointer place-items-center border border-white/40 bg-transparent text-white hover:bg-white/10 max-md:right-2.5 max-md:top-2.5 max-md:size-9">
           <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 3 10 10M13 3 3 13" /></svg>
         </button>
         {children}
