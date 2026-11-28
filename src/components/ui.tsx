@@ -61,7 +61,7 @@ export function SourceLine({ sources }: { sources: SourceLink[] }) {
 
 export function Section(props: { id: string; title: string; status: Status; meta?: ReactNode; lede?: ReactNode; sources: SourceLink[]; children: ReactNode }) {
   return (
-    <section id={props.id} aria-labelledby={`${props.id}-h`} className="scroll-mt-6 border-t border-ed-rule pt-8">
+    <section id={props.id} aria-labelledby={`${props.id}-h`} className="scroll-mt-6 border-t border-ed-rule pt-8 first:border-t-0 first:pt-0">
       <div className="mb-6 flex flex-wrap items-baseline gap-x-4 gap-y-2 max-md:mb-4">
         <h2 id={`${props.id}-h`} className="font-serif-ed text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ed-ink max-md:text-[20px]">{props.title}</h2>
         <StatusChip status={props.status} />

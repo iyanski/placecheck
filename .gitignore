@@ -30,3 +30,8 @@ data/raw/
 .env
 .env.*
 !.env.example
+
+# interrupted data builds
+public/data/*.tmp/
+public/data/*.old/
+public/data/*.old-*/

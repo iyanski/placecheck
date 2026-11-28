@@ -146,7 +146,8 @@ Without a Google key the site works fully on Nominatim and OpenStreetMap.
 | `npm run dev` | Start the development server |
 | `npm run build` | Type-check, then build the static site into `dist/` |
 | `npm run preview` | Serve `dist/` |
-| `npm run data` | Download (cached in `data/raw/`) and convert every hosted dataset |
+| `npm run data` | Convert every hosted dataset from cached downloads in `data/raw/` (downloads only what's missing) |
+| `npm run data:refresh` | Re-download every hosted dataset's source and rebuild only what changed (SHA-256 compare), with sanity checks and an atomic swap; writes `public/data/manifest.json`. Add `-- --force` to rebuild anyway |
 | `npm run data -- census` | Census only: `public/data/pop2020/{psgc}.json` and `index.json` |
 | `npm run data -- index` | Rebuild only the census city index from existing files |
 | `npm run data -- poverty` | PSA small area estimates, once the spreadsheet is in `data/raw/` |
