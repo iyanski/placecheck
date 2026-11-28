@@ -150,11 +150,7 @@ try {
   const placesCrumb = { name: 'Places', href: P };
   const totalOf = (m) => census[m.psgc]?.total;
   const munis = regions.flatMap((r) => r.children.flatMap((p) => p.children));
-  emit(P, { ...meta(P), jsonld: [crumbsLd([placesCrumb])] }, R.renderPlace({
-    path: P, title: 'Places directory', crumbs: [],
-    lede: `All ${regions.length || 18} regions, ${fmt(munis.length || 1642)} cities and municipalities and 42,041 barangays in the Philippines, by PSGC code. Pick a place for its census figures and an area report for each barangay.`,
-    listTitle: 'Regions', rows: regions.map((r) => ({ name: r.name, href: `${P}${r.psgc}/`, population: sum(r.children.flatMap((p) => p.children.map(totalOf))) || undefined })),
-  }));
+  emit(P, { ...meta(P), jsonld: [crumbsLd([placesCrumb])] }, regions.length ? R.renderDirectory(regions, popDoc ?? undefined) : app(P));
 
   for (const r of regions) {
     const rPath = `${P}${r.psgc}/`;

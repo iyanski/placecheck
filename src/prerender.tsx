@@ -3,6 +3,8 @@
 // effects, so here they get a static version of the same layout with the facts filled in.
 // The browser app replaces all of this when it mounts (createRoot, not hydrate).
 import { renderToString } from 'react-dom/server';
+import { DirectoryHero, GroupNav, PlaceFinder, RegionGroups } from './components/RegionDirectory';
+import { summarize, type HierRegion, type TownPop } from './lib/regions';
 import App from './App';
 import { HeaderSearch, Shell } from './components/Shell';
 import { MonoTh, PageHero, Section, TableWrap, Wrap } from './components/ui';
@@ -16,6 +18,17 @@ export { DEFAULT_DESCRIPTION, PAGE_META, SITE_NAME, SITE_TAGLINE, fullTitle, pla
 
 /** Renders the whole app for the URL the caller has put in globalThis.location. */
 export const renderApp = () => renderToString(<App />);
+
+/** /places/: the region cards, from the same hierarchy and census index the app loads. */
+export function renderDirectory(tree: HierRegion[], pop?: TownPop) {
+  const summary = summarize(tree, pop);
+  return renderToString(
+    <Shell path="/places/" search={<HeaderSearch />}>
+      <DirectoryHero totals={summary.totals}><PlaceFinder index={null} /><GroupNav /></DirectoryHero>
+      <Wrap className="py-12 max-md:py-8"><RegionGroups summary={summary} /></Wrap>
+    </Shell>,
+  );
+}
 
 export type Row = { name: string; href?: string; kind?: string; population?: number; barangays?: number };
 export type PlaceView = {

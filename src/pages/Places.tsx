@@ -1,6 +1,6 @@
 // Places directory: /places/ -> region -> province or NCR district -> city/municipality page.
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { barangays, censusIndex, chainFor, municities, provinces, regions, type CensusIndex, type DirEntry } from '../lib/directory';
+import { barangays, censusIndex, chainFor, municities, provinces, type CensusIndex, type DirEntry } from '../lib/directory';
 import { barangayCensus, type BgyCensus, type CensusDoc } from '../lib/census';
 import { populationFor, regionalCrime, placeUrl, regionUrl, type Metric, type PopRow } from '../lib/crimewatch';
 import type { AreaChain } from '../lib/boundaries';
@@ -18,7 +18,11 @@ import { facilitiesFor, loadFacilityDocs, type FacDoc, type FacilityLevel } from
 import { FACILITY_LEDE, FacilityStats } from '../components/FacilityStats';
 import { CrimeStats, CrimeWatchLink } from '../components/Report';
 import { SectionTabs } from '../components/SectionTabs';
-import { ArrowLink, Async, Chip, MonoTh, Note, PageHero, Section, Stat, StatGrid, TableWrap, Wrap } from '../components/ui';
+import { DirectoryHero, GroupNav, PlaceFinder, RegionGroups } from '../components/RegionDirectory';
+import { placeIndex, summarize, type HierRegion, type TownPop } from '../lib/regions';
+import { cachedJson } from '../lib/http';
+import { DATA_BASE } from '../lib/census';
+import { ArrowLink, Async, Chip, Loading, MonoTh, Note, PageHero, Section, Stat, StatGrid, TableWrap, Wrap } from '../components/ui';
 
 function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loadable<T> {
   const [v, setV] = useState<Loadable<T>>({ state: 'loading' });
@@ -74,27 +78,28 @@ function Crumbs({ chain, upto }: { chain: Partial<AreaChain>; upto: number }) {
 // ---- /places/ ------------------------------------------------------------------------
 
 function Directory() {
-  const regs = useLoad(regions, []);
   useMeta(PAGE_META['/places/']);
+  const data = useLoad(() => Promise.all([
+    cachedJson<{ regions: HierRegion[] }>(`${DATA_BASE}/places/index.json`),
+    cachedJson<TownPop>(`${DATA_BASE}/map/places.json`).catch(() => undefined),
+  ]), []);
+  const summary = useMemo(() => (data.state === 'ok' ? summarize(data.value[0].regions, data.value[1]) : null), [data]);
+  const index = useMemo(() => (data.state === 'ok' ? placeIndex(data.value[0].regions, placesUrl) : null), [data]);
+  if (data.state === 'error') {
+    return (
+      <PageHero title="Places directory">
+        <div className="mt-6"><Note tone="warn">The directory couldn’t load: {data.error}</Note></div>
+      </PageHero>
+    );
+  }
   return (
     <>
-      <PageHero title="Places directory" lede="All 18 regions, 1,642 cities and municipalities and 42,041 barangays, by PSGC code. Pick a barangay to open its area report." />
+      <DirectoryHero totals={summary?.totals ?? { regions: 18, provinces: 82, cities: 149, municipalities: 1493 }}>
+        <PlaceFinder index={index} />
+        <GroupNav />
+      </DirectoryHero>
       <Wrap className="py-12 max-md:py-8">
-        <Section id="regions" title="Browse by region" status="live" meta="PSGC 3Q 2026" sources={[BOUNDARY_SRC]}>
-          <Async value={regs} loading="Loading regions">
-            {(rs) => (
-              <ul className="m-0 grid list-none grid-cols-3 gap-x-8 p-0 max-lg:grid-cols-2 max-sm:grid-cols-1">
-                {rs.map((r) => (
-                  <li key={r.psgc} className="border-b border-ed-rule">
-                    <Link href={placesUrl(r.psgc)} className="flex items-baseline justify-between gap-3 py-2.5 text-[15px] text-ed-ink no-underline hover:text-ed-navy">
-                      {r.name}<span className="font-mono-ed text-[11px] tracking-[0.1em] text-ed-ink-3">{r.psgc}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Async>
-        </Section>
+        {summary ? <RegionGroups summary={summary} /> : <Loading>Loading regions…</Loading>}
       </Wrap>
     </>
   );
