@@ -1,13 +1,14 @@
 // Static content pages: Methodology, Data sources, Open data, About, Privacy, Accessibility.
-import { useEffect, type ComponentType, type ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { Link } from '../lib/router';
 import { DATA_BASE } from '../lib/census';
 import { CW } from '../lib/crimewatch';
 import { googleEnabled } from '../lib/google';
+import { DEFAULT_DESCRIPTION, PAGE_META, useMeta } from '../lib/seo';
 import { ArrowLink, MonoTh, PageHero, StatusChip, TableWrap, Wrap, type Status } from '../components/ui';
 
 function Page({ title, lede, toc, children }: { title: string; lede: ReactNode; toc: [string, string][]; children: ReactNode }) {
-  useEffect(() => { document.title = `${title} · PlaceCheck`; }, [title]);
+  useMeta(Object.values(PAGE_META).find((m) => m.title === title) ?? { title, description: DEFAULT_DESCRIPTION });
   return (
     <>
       <PageHero narrow title={title} lede={lede} />
@@ -80,7 +81,8 @@ function Methodology() {
         <p><strong>People.</strong> The 2020 census by barangay and single year of age. Median age is interpolated from single-year counts. City totals add up their barangays; 2024 city population comes from CrimeWatch’s PSA-based table.</p>
         <p><strong>Transport, amenities and schools.</strong> OpenStreetMap features within 1 km, measured in a straight line. Schools count campuses (amenity tags), not individual buildings. OpenStreetMap is detailed in large cities and patchy elsewhere.</p>
         <p><strong>Noise.</strong> A score from distance to motorways, trunk and primary roads (up to 300 m), rail stations, airports (up to 5 km) and clusters of three or more bars or karaoke venues. It ranks places roughly; it does not predict decibels.</p>
-        <p><strong>Affluence and housing.</strong> Poverty incidence from PSA small area estimates is being added. There is no open local housing price or rent series.</p>
+        <p><strong>Affluence.</strong> Poverty incidence (the share of people below the official poverty line) for the city or municipality, from PSA’s small area estimates for 2018, 2021 and 2023. PSA’s tables use older codes, so each row is matched to the current PSGC code by its province and municipality digits and checked against the name. The 2021 and 2023 releases leave out highly urbanised cities, so those show 2018 only. Manila is published by district and shown as the district average weighted by 2020 population. Estimates with a coefficient of variation above 20% are flagged as low precision. The figure covers the whole city or municipality, never the barangay.</p>
+        <p><strong>Housing.</strong> The Bangko Sentral ng Pilipinas Residential Property Price Index is the only official series, and it covers five broad areas: Metro Manila, the rest of Greater Manila (Batangas, Bulacan, Cavite, Laguna, Pampanga, Rizal), Metro Cebu, Metro Mindanao (Metro Davao and Metro Cagayan de Oro) and everywhere else. Each city is placed in its area from BSP’s coverage table. Angeles City is counted with Pampanga, which is our reading. BSP publishes only a PDF, so the medians and price changes are transcribed from the report. They come from homes bought with bank housing loans, not every sale. There is no open local rent series.</p>
       </Part>
       <Part id="matching" title="Joining datasets">
         <p>Boundaries, census and directory pages share 10-digit PSGC codes. The 2020 census predates the 2026 codes, so Negros Occidental, Negros Oriental and Siquijor are moved to the Negros Island Region (18) and Sulu to Zamboanga Peninsula (09). Manila’s barangays sit under sub-municipalities in the census and are rolled up to the city.</p>
@@ -109,7 +111,8 @@ const SOURCES: { name: string; href: string; publisher: string; used: string; le
   { name: 'PSGC boundaries', href: 'https://github.com/faeldon/philippines-json-maps', publisher: 'NAMRIA and PSA via OCHA; faeldon/philippines-json-maps', used: 'Locating the place, directory, areas', level: 'Region to barangay', licence: 'CC BY-IGO', vintage: 'PSGC 3Q 2026' },
   { name: '2020 Census of Population and Housing', href: 'https://data.humdata.org/dataset/popn-single-year-age-sex-and-barangay-census-2020', publisher: 'Philippine Statistics Authority, via HDX', used: 'Barangay and city population, age, sex', level: 'Barangay', licence: 'CC BY', vintage: 'May 2020' },
   { name: 'CrimeWatch open data', href: `${CW}/data/`, publisher: 'BetterGov.PH, from PNP, PSA and SWS', used: 'Regional crime indicators, 2024 city population', level: 'Region; city for population', licence: 'CC BY 4.0', vintage: 'Latest published year' },
-  { name: 'Small Area Poverty Estimates', href: 'https://psa.gov.ph/statistics/poverty-sae/stat-tables', publisher: 'Philippine Statistics Authority', used: 'Affluence (coming)', level: 'City/municipality', licence: 'PSA terms', vintage: '2018 and 2021' },
+  { name: 'Small Area Poverty Estimates', href: 'https://psa.gov.ph/statistics/poverty-sae/stat-tables', publisher: 'Philippine Statistics Authority', used: 'Affluence', level: 'City/municipality', licence: 'PSA terms', vintage: '2018, 2021 and 2023' },
+  { name: 'Residential Property Price Index', href: 'https://www.bsp.gov.ph/Media_And_Research/RPPI/RPPI-Report-2026-Q1.pdf', publisher: 'Bangko Sentral ng Pilipinas', used: 'Housing', level: 'Five areas (NCR, Balance GMA, Metro Cebu, Metro Mindanao, other)', licence: 'BSP terms', vintage: 'Q1 2026' },
 ];
 
 function Sources() {
@@ -149,7 +152,8 @@ function OpenData() {
         <ul>
           <li><a href={`${DATA_BASE}/pop2020/index.json`} download>Census 2020, city and municipal totals</a> (one file, about 130 KB): population, median age and barangay count for 1,642 cities and municipalities.</li>
           <li>Census 2020 by barangay: one file per city or municipality, about 9 MB in all. Open a city in the <Link href="/places/">Places directory</Link> or fetch it by PSGC code, below.</li>
-          <li>Poverty incidence (PSA small area estimates): coming.</li>
+          <li><a href={`${DATA_BASE}/poverty/sae.json`} download>Poverty incidence, 2018 to 2023</a> (one file, about 220 KB): PSA small area estimates for every city and municipality, keyed by current PSGC code.</li>
+          <li><a href={`${DATA_BASE}/housing/rppi.json`} download>Property prices, Q1 2026</a> (about 6 KB): BSP median prices and price change for its five areas, and which area each city or municipality belongs to.</li>
         </ul>
       </Part>
       <Part id="api" title="Static JSON paths">
@@ -160,6 +164,7 @@ function OpenData() {
             <tbody>
               <tr className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code>{base}/pop2020/index.json</code></td><td className="py-2.5">{'{ psgc: { name, total, medianAge, barangays } }'}</td></tr>
               <tr className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code>{base}/pop2020/{'{municityPsgc}'}.json</code></td><td className="py-2.5">City totals and every barangay: total, male, female, ages 0–14, 15–64, 65+, median age. Example: <a href={`${DATA_BASE}/pop2020/0731100000.json`}>Lapu-Lapu</a>.</td></tr>
+              <tr className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code>{base}/poverty/sae.json</code></td><td className="py-2.5">{'{ years, areas: { psgc: { name, est: { year: [incidence, cv, ciLow, ciHigh] } } } }'}, in percent.</td></tr>
             </tbody>
           </table>
         </TableWrap>
@@ -240,6 +245,7 @@ function Accessibility() {
 }
 
 export function NotFound() {
+  useMeta({ title: 'Page not found', description: DEFAULT_DESCRIPTION, noindex: true });
   return (
     <PageHero title="Page not found" lede="That address isn’t part of PlaceCheck.">
       <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[15px]"><ArrowLink href="/">Go to the home page</ArrowLink><ArrowLink href="/places/">Browse places</ArrowLink></p>

@@ -1,0 +1,71 @@
+// Build-time rendering for scripts/build-seo.mjs (loaded through Vite's SSR loader, never bundled
+// for the browser). Text pages render as they do in the app. Directory pages load their data in
+// effects, so here they get a static version of the same layout with the facts filled in.
+// The browser app replaces all of this when it mounts (createRoot, not hydrate).
+import { renderToString } from 'react-dom/server';
+import App from './App';
+import { HeaderSearch, Shell } from './components/Shell';
+import { MonoTh, PageHero, TableWrap, Wrap } from './components/ui';
+import { Link } from './lib/router';
+
+export { DEFAULT_DESCRIPTION, PAGE_META, SITE_NAME, SITE_TAGLINE, fullTitle, placeMeta } from './lib/seo';
+
+/** Renders the whole app for the URL the caller has put in globalThis.location. */
+export const renderApp = () => renderToString(<App />);
+
+export type Row = { name: string; href?: string; kind?: string; population?: number; barangays?: number };
+export type PlaceView = {
+  path: string;
+  title: string;
+  lede: string;
+  crumbs: { name: string; href: string }[];
+  listTitle: string;
+  rows: Row[];
+};
+
+const num = (n?: number) => (n == null ? '' : n.toLocaleString('en'));
+
+export function renderPlace(v: PlaceView) {
+  const pop = v.rows.some((r) => r.population != null);
+  const bgys = v.rows.some((r) => r.barangays != null);
+  return renderToString(
+    <Shell path={v.path} search={<HeaderSearch />}>
+      <PageHero title={v.title} lede={v.lede} crumbs={v.crumbs.length > 0 && (
+        <nav aria-label="Breadcrumb" className="mb-4 font-sans-ed text-[13px] text-ed-ink-3">
+          <ol className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0">
+            {v.crumbs.map((c, i) => (
+              <li key={c.href} className="inline-flex items-center gap-2">
+                {i > 0 && <span aria-hidden="true" className="text-ed-rule-strong">/</span>}
+                <Link href={c.href} className="text-ed-ink-3 no-underline hover:text-ed-navy hover:underline">{c.name}</Link>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )} />
+      <Wrap className="py-12 max-md:py-8">
+        <section aria-labelledby="list-h">
+          <h2 id="list-h" className="mb-6 font-serif-ed text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ed-ink max-md:text-[20px]">{v.listTitle}</h2>
+          <TableWrap>
+            <table className="w-full border-collapse text-[15px]">
+              <thead className="border-b border-ed-ink">
+                <tr><MonoTh>Name</MonoTh>{pop && <MonoTh right>Population (2020)</MonoTh>}{bgys && <MonoTh right>Barangays</MonoTh>}</tr>
+              </thead>
+              <tbody>
+                {v.rows.map((r) => (
+                  <tr key={r.href ?? r.name} className="border-b border-ed-rule">
+                    <td className="py-2.5 pr-4">
+                      {r.href ? <Link href={r.href} className="text-ed-navy underline underline-offset-2">{r.name}</Link> : r.name}
+                      {r.kind && <span className="ml-2 font-mono-ed text-[11px] uppercase tracking-[0.1em] text-ed-ink-3">{r.kind}</span>}
+                    </td>
+                    {pop && <td className="py-2.5 text-right tabular-nums">{num(r.population)}</td>}
+                    {bgys && <td className="py-2.5 text-right tabular-nums">{num(r.barangays)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        </section>
+      </Wrap>
+    </Shell>,
+  );
+}

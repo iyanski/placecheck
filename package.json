@@ -6,13 +6,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-seo.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "data": "node scripts/build-data.mjs",
-    "data:refresh": "node scripts/build-data.mjs --refresh"
+    "data": "node scripts/build-data.mjs"
   },
   "dependencies": {
     "@mapbox/vector-tile": "^3.0.0",

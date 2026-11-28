@@ -1,0 +1,173 @@
+{
+  "_about": "Transcribed by hand from the BSP Residential Property Price Index report (a PDF; BSP publishes no machine-readable table). Page numbers refer to that PDF. Percent changes are of the RPPI for all housing types; medians are in pesos. Update with the placecheck-update-data skill when BSP releases a new quarter.",
+  "title": "BSP Residential Property Price Index",
+  "publisher": "Bangko Sentral ng Pilipinas, Department of Economic Statistics",
+  "report": "https://www.bsp.gov.ph/Media_And_Research/RPPI/RPPI-Report-2026-Q1.pdf",
+  "quarter": "Q1 2026",
+  "basis": "Prices of residential properties financed by bank housing loans (residential real estate loans), not all sales.",
+  "areas": {
+    "ph": {
+      "name": "Philippines",
+      "yoy": 4.5,
+      "qoq": 5.6,
+      "median": {
+        "all": 3900610,
+        "condo": 4717037,
+        "house": 3388383
+      },
+      "pages": {
+        "change": 1,
+        "median": 7
+      }
+    },
+    "ncr": {
+      "name": "National Capital Region",
+      "yoy": 3.5,
+      "qoq": 10.4,
+      "median": {
+        "all": 5500000,
+        "condo": 5324152,
+        "house": 8364190
+      },
+      "covers": "the 16 cities of Metro Manila and Pateros",
+      "pages": {
+        "change": 1,
+        "median": 7,
+        "coverage": 9
+      }
+    },
+    "gma": {
+      "name": "Balance of Greater Manila Area",
+      "yoy": 9.7,
+      "qoq": 4.3,
+      "median": {
+        "all": 3591000,
+        "condo": 3618625,
+        "house": 3587349
+      },
+      "covers": "the provinces of Batangas, Bulacan, Cavite, Laguna, Pampanga and Rizal",
+      "provinces": {
+        "Batangas": "0401000000",
+        "Bulacan": "0301400000",
+        "Cavite": "0402100000",
+        "Laguna": "0403400000",
+        "Pampanga": "0305400000",
+        "Rizal": "0405800000"
+      },
+      "pages": {
+        "change": 2,
+        "median": 7,
+        "coverage": 9
+      },
+      "include": [
+        "0330100000"
+      ],
+      "_include": "Angeles City is a highly urbanised city inside Pampanga. BSP lists Balance GMA by province, so it is counted here as part of Pampanga (our reading; BSP doesn't say)."
+    },
+    "cebu": {
+      "name": "Metro Cebu",
+      "yoy": 9.4,
+      "qoq": 1.3,
+      "median": {
+        "all": 4383333,
+        "condo": 3935509,
+        "house": 4987500
+      },
+      "covers": "Cebu, Mandaue, Lapu-Lapu, Talisay, Naga, Carcar and Danao cities and six neighbouring municipalities",
+      "region": "07",
+      "members": [
+        "Cebu",
+        "Mandaue",
+        "Lapu-Lapu",
+        "Talisay",
+        "Naga",
+        "Carcar",
+        "Danao@07022",
+        "Cordova",
+        "Consolacion",
+        "Liloan",
+        "Compostela",
+        "Minglanilla",
+        "San Fernando"
+      ],
+      "pages": {
+        "change": 2,
+        "median": 7,
+        "coverage": 9
+      }
+    },
+    "mindanao": {
+      "name": "Metro Mindanao",
+      "yoy": 1.3,
+      "qoq": 1.4,
+      "median": {
+        "all": 3282274,
+        "condo": 3489432,
+        "house": 3060220
+      },
+      "covers": "Metro Davao and Metro Cagayan de Oro combined",
+      "groups": [
+        {
+          "region": "11",
+          "members": [
+            "Davao",
+            "Panabo",
+            "Tagum",
+            "Samal",
+            "Digos",
+            "Mati",
+            "Santa Cruz",
+            "Hagonoy",
+            "Padada",
+            "Malalag",
+            "Sulop",
+            "Carmen",
+            "Maco",
+            "Malita",
+            "Santa Maria"
+          ]
+        },
+        {
+          "region": "10",
+          "members": [
+            "Cagayan de Oro",
+            "El Salvador",
+            "Alubijid",
+            "Claveria",
+            "Gitagum",
+            "Initao",
+            "Jasaan",
+            "Laguindingan",
+            "Libertad",
+            "Opol",
+            "Tagoloan@10043",
+            "Villanueva",
+            "Manolo Fortich"
+          ]
+        }
+      ],
+      "pages": {
+        "change": 2,
+        "median": 7,
+        "coverage": 9
+      }
+    },
+    "other": {
+      "name": "Other areas in the Philippines",
+      "yoy": -4.7,
+      "qoq": -1.9,
+      "median": {
+        "all": 2676115,
+        "condo": 3987406,
+        "house": 2409000
+      },
+      "covers": "everywhere outside Metro Manila, the rest of Greater Manila, Metro Cebu and Metro Mindanao",
+      "pages": {
+        "change": 2,
+        "median": 7,
+        "coverage": 9
+      }
+    }
+  },
+  "_members": "Names are matched within the area's region code; name@prefix narrows to a province code where a name repeats in the region (Danao in Bohol, Tagoloan in Lanao del Norte)."
+}

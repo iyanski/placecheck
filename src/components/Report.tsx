@@ -6,7 +6,9 @@ import type { Place } from '../lib/geocode';
 import { HAZARD_LAYERS, type HazardLevel, type HazardResult } from '../lib/hazards';
 import { by, nearest, noiseEstimate, RADIUS_M, type Poi, type PoiGroup } from '../lib/osm';
 import { placeUrl, type Metric } from '../lib/crimewatch';
-import { BOUNDARY_SRC, CW_SRC, NOAH_SRC, OSM_SRC } from '../lib/sources';
+import { BOUNDARY_SRC, CW_SRC, NOAH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
+import { HOUSING_LEDE, HousingStats } from './HousingStats';
+import { POVERTY_LEDE, PovertyStats } from './PovertyStats';
 import { Link } from '../lib/router';
 import { placesUrl } from '../lib/urls';
 import type { AreaChain } from '../lib/boundaries';
@@ -65,8 +67,8 @@ export function Report({ place, parts }: { place: Place; parts: ReportParts }) {
             <Amenities parts={parts} />
             <Schools parts={parts} />
             <Noise parts={parts} />
-            <Affluence />
-            <Housing />
+            <Affluence parts={parts} chain={chain} />
+            <Housing parts={parts} chain={chain} />
           </div>
         </div>
       </Wrap>
@@ -415,18 +417,24 @@ function Noise({ parts }: { parts: ReportParts }) {
   );
 }
 
-function Affluence() {
+function Affluence({ parts, chain }: { parts: ReportParts; chain: AreaChain | null }) {
+  const city = chain?.municity?.name ?? 'the city or municipality';
   return (
-    <Section id="affluence" title="Affluence" status="gap" sources={[{ label: 'PSA Small Area Poverty Estimates 2018 to 2021', href: 'https://psa.gov.ph/statistics/poverty-sae/stat-tables' }]}>
-      <Note>Coming next: poverty incidence for the city or municipality from PSA’s small area estimates. They’re published as Excel, so they need a one-time conversion to JSON.</Note>
+    <Section id="affluence" title="Affluence" status="context" meta={`Whole of ${city}, not this barangay`} sources={[SAE_SRC]} lede={POVERTY_LEDE}>
+      <Async value={parts.poverty} loading="Loading poverty estimates">
+        {(p) => (p ? <PovertyStats p={p} place={city} /> : <Note>PSA has published no small area poverty estimate for {city}. Areas created since 2023, such as the BARMM Special Geographic Area, aren’t covered yet.</Note>)}
+      </Async>
     </Section>
   );
 }
 
-function Housing() {
+function Housing({ parts, chain }: { parts: ReportParts; chain: AreaChain | null }) {
+  const city = chain?.municity?.name ?? 'This place';
   return (
-    <Section id="housing" title="Housing" status="gap" sources={[{ label: 'BSP Residential Property Price Index', href: 'https://www.bsp.gov.ph/Media_And_Research/RPPI/RPPI-Report-2026-Q1.pdf' }]}>
-      <Note>Official prices only split NCR from the rest of the country. Local prices need a listings partner or user-submitted rents. The 2020 census on tenure and building type is a possible first step.</Note>
+    <Section id="housing" title="Housing" status="context" meta={parts.housing.state === 'ok' && parts.housing.value ? `${parts.housing.value.area.name}, not this barangay` : 'Wider area'} sources={[RPPI_SRC]} lede={HOUSING_LEDE}>
+      <Async value={parts.housing} loading="Loading property prices">
+        {(h) => (h ? <HousingStats h={h} place={city} /> : <Note>No property price data for this place.</Note>)}
+      </Async>
     </Section>
   );
 }

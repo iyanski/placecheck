@@ -6,6 +6,8 @@ import { poisAround, type Poi } from './osm';
 import { regionalCrime, populationFor, type Metric, type PopRow } from './crimewatch';
 import type { LngLat } from './geo';
 import { barangayCensus, type BgyCensus } from './census';
+import { povertyFor, type Poverty } from './poverty';
+import { housingFor, type Housing } from './housing';
 
 export type Loadable<T> = { state: 'loading' } | { state: 'ok'; value: T } | { state: 'error'; error: string };
 
@@ -16,11 +18,13 @@ export type ReportParts = {
   crime: Loadable<Metric[]>;
   population: Loadable<PopRow | undefined>;
   census: Loadable<BgyCensus | undefined>;
+  poverty: Loadable<Poverty | undefined>;
+  housing: Loadable<Housing | undefined>;
 };
 
 export const emptyReport = (): ReportParts => ({
   areas: { state: 'loading' }, hazards: { state: 'loading' }, pois: { state: 'loading' },
-  crime: { state: 'loading' }, population: { state: 'loading' }, census: { state: 'loading' },
+  crime: { state: 'loading' }, population: { state: 'loading' }, census: { state: 'loading' }, poverty: { state: 'loading' }, housing: { state: 'loading' },
 });
 
 const settle = <T>(p: Promise<T>, set: (l: Loadable<T>) => void) =>
@@ -38,4 +42,6 @@ export function loadReport(p: LngLat, onUpdate: (patch: Partial<ReportParts>) =>
   settle(chain.then((c) => regionalCrime(c.region.psgc)), (crime) => onUpdate({ crime }));
   settle(chain.then((c) => populationFor(c)), (population) => onUpdate({ population }));
   settle(chain.then((c) => barangayCensus(c)), (census) => onUpdate({ census }));
+  settle(chain.then((c) => (c.municity ? povertyFor(c.municity.psgc) : undefined)), (poverty) => onUpdate({ poverty }));
+  settle(chain.then((c) => (c.municity ? housingFor(c.municity.psgc) : undefined)), (housing) => onUpdate({ housing }));
 }

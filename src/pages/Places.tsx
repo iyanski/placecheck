@@ -6,9 +6,14 @@ import { populationFor, regionalCrime, placeUrl, type Metric, type PopRow } from
 import type { AreaChain } from '../lib/boundaries';
 import type { Loadable } from '../lib/report';
 import { fmt } from '../lib/format';
+import { povertyFor, type Poverty } from '../lib/poverty';
+import { housingFor, type Housing } from '../lib/housing';
+import { HOUSING_LEDE, HousingStats } from '../components/HousingStats';
+import { POVERTY_LEDE, PovertyStats } from '../components/PovertyStats';
+import { PAGE_META, placeMeta, useMeta } from '../lib/seo';
 import { Link } from '../lib/router';
 import { placesUrl, reportUrl } from '../lib/urls';
-import { BOUNDARY_SRC, CENSUS_SRC, CW_SRC, SAE_SRC } from '../lib/sources';
+import { BOUNDARY_SRC, CENSUS_SRC, CW_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
 import { CrimeStats } from '../components/Report';
 import { ArrowLink, Async, Chip, MonoTh, Note, PageHero, Section, Stat, StatGrid, TableWrap, Wrap } from '../components/ui';
 
@@ -67,7 +72,7 @@ function Crumbs({ chain, upto }: { chain: Partial<AreaChain>; upto: number }) {
 
 function Directory() {
   const regs = useLoad(regions, []);
-  useEffect(() => { document.title = 'Places · PlaceCheck'; }, []);
+  useMeta(PAGE_META['/places/']);
   return (
     <>
       <PageHero title="Places directory" lede="All 18 regions, 1,642 cities and municipalities and 42,041 barangays, by PSGC code. Pick a barangay to open its area report." />
@@ -97,7 +102,8 @@ function Directory() {
 function PlacePage({ codes }: { codes: string[] }) {
   const chain = useLoad(() => chainFor(codes), [codes.join('/')]);
   const here = chain.state === 'ok' ? (chain.value.municity ?? chain.value.province ?? chain.value.region) : undefined;
-  useEffect(() => { if (here) document.title = `${here.name} · PlaceCheck`; }, [here]);
+  const parent = chain.state === 'ok' ? (chain.value.municity ? chain.value.province : chain.value.province ? chain.value.region : undefined) : undefined;
+  useMeta(here ? placeMeta(here.name, parent?.name) : null);
   if (chain.state === 'error') return <NotFoundPlace />;
   if (chain.state === 'loading') return <PageHero title={<span className="animate-pulse text-ed-ink-3">Loading…</span>} />;
   const c = chain.value;
@@ -266,18 +272,20 @@ type BgyRow = DirEntry & { pop?: CensusDoc['barangays'][string] };
 function CityBody({ chain }: { chain: AreaChain }) {
   const city = chain.municity!;
   const data = useLoad(async () => {
-    const [bgys, census, cw] = await Promise.all([
+    const [bgys, census, cw, poverty, housing] = await Promise.all([
       barangays(city.psgc).catch((): DirEntry[] => []),
       barangayCensus(chain).catch((): BgyCensus | undefined => undefined),
       populationFor(chain).catch((): PopRow | undefined => undefined),
+      povertyFor(city.psgc).catch((): Poverty | undefined => undefined),
+      housingFor(city.psgc).catch((): Housing | undefined => undefined),
     ]);
     const doc = census ? await fetchDoc(city.psgc) : undefined;
-    return { bgys: bgys.map((b): BgyRow => ({ ...b, pop: doc?.barangays[b.psgc] })), census, cw, doc };
+    return { bgys: bgys.map((b): BgyRow => ({ ...b, pop: doc?.barangays[b.psgc] })), census, cw, doc, poverty, housing };
   }, [city.psgc]);
   return (
     <>
       <Async value={data} loading="Loading census and barangays">
-        {({ bgys, census, cw, doc }) => {
+        {({ bgys, census, cw, doc, poverty, housing }) => {
           const t = census?.city;
           const ranked = [...bgys].filter((b) => b.pop).sort((a, b) => b.pop!.total - a.pop!.total);
           return (
@@ -298,9 +306,15 @@ function CityBody({ chain }: { chain: AreaChain }) {
                 {!doc && <Note>No 2020 census file for this place yet.</Note>}
               </Section>
 
-              <Section id="affluence" title="Affluence" status="gap" sources={[SAE_SRC]}>
-                <Note>City and municipal poverty incidence (PSA small area estimates, 2018 and 2021) will appear here once the PSA tables are converted.</Note>
+              <Section id="affluence" title="Affluence" status={poverty ? 'live' : 'gap'} meta={poverty ? `PSA small area estimates, ${poverty.series.map((s) => s.year).join(', ')}` : undefined} sources={[SAE_SRC]} lede={POVERTY_LEDE}>
+                {poverty ? <PovertyStats p={poverty} place={city.name} /> : <Note>PSA has published no small area poverty estimate for {city.name}.</Note>}
               </Section>
+
+              {housing && (
+                <Section id="housing" title="Housing" status="context" meta={`${housing.area.name}, BSP ${housing.quarter}`} sources={[RPPI_SRC]} lede={HOUSING_LEDE}>
+                  <HousingStats h={housing} place={city.name} />
+                </Section>
+              )}
 
               <Section id="barangays" title={`Barangays (${bgys.length})`} status="live" meta="Pick one for its area report" sources={[CENSUS_SRC, BOUNDARY_SRC]}>
                 {bgys.length === 0 ? <Note>The boundary source has no barangay shapes for this place.</Note> : (

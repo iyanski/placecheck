@@ -3,15 +3,15 @@
 // (NOAH hazards, OpenStreetMap tiles, PSGC boundaries, CrimeWatch) is read live from its publisher's
 // own files and is deliberately not touched here.
 //
-//   npm run data              build from cached downloads in data/raw/ (download only if missing)
-//   npm run data:refresh      re-download every source, rebuild only what changed
-//   npm run data -- census    one dataset: census | poverty | index
+//   npm run data              build from the source files in data/raw/ (the census downloads once if missing)
+//   npm run data -- census    one dataset: census | poverty | housing | index
 //   add --force               rebuild even when the source is unchanged
 //
 // Outputs:
 //   public/data/pop2020/<municity PSGC>.json   2020 census by barangay (PSA via HDX, CC BY)
 //   public/data/pop2020/index.json             city/municipality totals, for directory pages
-//   public/data/poverty/sae.json               PSA small area poverty estimates (city/municipality)
+//   public/data/poverty/sae.json               PSA small area poverty estimates 2018-2023 (city/municipality)
+//   public/data/housing/rppi.json              BSP property prices for its five areas, and which area each city is in
 //   public/data/manifest.json                  provenance: source URL, retrieval time, SHA-256, counts
 //
 // Each dataset is built into a temporary folder, checked, and only then swapped in, so a failed or
@@ -24,6 +24,7 @@ import { pipeline } from 'node:stream/promises';
 import ExcelJS from 'exceljs';
 import { rowReader, groupByMunicity } from './lib/census.mjs';
 import { buildPoverty } from './lib/poverty.mjs';
+import { buildHousingDoc } from './lib/housing.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const RAW = join(ROOT, 'data/raw');
@@ -33,7 +34,6 @@ mkdirSync(RAW, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
 const args = process.argv.slice(2);
-const REFRESH = args.includes('--refresh');
 const FORCE = args.includes('--force');
 const only = args.find((a) => !a.startsWith('--'));
 
@@ -41,10 +41,7 @@ const CENSUS = {
   id: 'census2020',
   title: 'PSA 2020 Census of Population and Housing, via HDX (CC BY)',
   page: 'https://data.humdata.org/dataset/popn-single-year-age-sex-and-barangay-census-2020',
-  // HDX CKAN API: look the resource up by name so a re-upload under a new resource ID is still found.
-  api: 'https://data.humdata.org/api/3/action/package_show?id=popn-single-year-age-sex-and-barangay-census-2020',
-  match: /admin4.*\.xlsx$|single.?age.*admin4/i,
-  fallback: 'https://data.humdata.org/dataset/11530271-63a5-4749-8c11-bc5de0bf6a8f/resource/444f71d1-41f3-474e-a93e-df6cfe8ad642/download/2020-census-total-popn_single-age_malefemale_admin4.xlsx',
+  url: 'https://data.humdata.org/dataset/11530271-63a5-4749-8c11-bc5de0bf6a8f/resource/444f71d1-41f3-474e-a93e-df6cfe8ad642/download/2020-census-total-popn_single-age_malefemale_admin4.xlsx',
   file: 'census2020-bgy-age-sex.xlsx',
   // Sanity bounds: the 2020 census counted 109,035,343 people in about 42,000 barangays.
   expect: { barangays: [40_000, 44_000], files: [1_600, 1_700], population: [105e6, 112e6] },
@@ -52,12 +49,15 @@ const CENSUS = {
 
 const POVERTY = {
   id: 'poverty_sae',
-  title: 'PSA Small Area Poverty Estimates, 2018 and 2021',
+  title: 'PSA City and Municipal Level Small Area Poverty Estimates, 2018, 2021 and 2023',
   page: 'https://psa.gov.ph/statistics/poverty-sae/stat-tables',
+  // About 1,640 cities and municipalities; a handful (new BARMM areas) have no estimate.
+  expect: { areas: [1_550, 1_660] },
 };
 
 // ---- helpers -------------------------------------------------------------------------------
 
+const readJsonIf = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null);
 const readManifest = () => (existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : { datasets: {} });
 const writeManifest = (m) => writeFileSync(MANIFEST, JSON.stringify(m, null, 2) + '\n');
 
@@ -67,23 +67,9 @@ async function sha256(path) {
   return h.digest('hex');
 }
 
-async function resolveCensusUrl() {
-  try {
-    const res = await fetch(CENSUS.api);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const { result } = await res.json();
-    const hit = result.resources.find((r) => CENSUS.match.test(r.name ?? '') || CENSUS.match.test(r.url ?? ''));
-    if (hit?.url) return { url: hit.url, sourceUpdated: hit.last_modified ?? result.metadata_modified };
-    console.warn('census: HDX listing has no admin4 XLSX; using the known resource URL');
-  } catch (e) {
-    console.warn(`census: HDX API unavailable (${e.message}); using the known resource URL`);
-  }
-  return { url: CENSUS.fallback };
-}
-
-/** Downloads url to dest. With refresh, always fetches to a .part file and replaces dest. */
-async function download(url, dest, refresh) {
-  if (existsSync(dest) && !refresh) { console.log(`cached ${dest}`); return false; }
+/** Downloads url to dest unless it is already there, via a .part file so an interrupted download never looks complete. */
+async function download(url, dest) {
+  if (existsSync(dest)) { console.log(`cached ${dest}`); return false; }
   console.log(`downloading ${url}`);
   const res = await fetch(url, { redirect: 'follow' });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
@@ -118,8 +104,8 @@ async function* sheetRows(path) {
 
 async function buildCensus(manifest) {
   const src = join(RAW, CENSUS.file);
-  const { url, sourceUpdated } = REFRESH ? await resolveCensusUrl() : { url: CENSUS.fallback };
-  const fetched = await download(url, src, REFRESH);
+  const url = CENSUS.url;
+  const fetched = await download(url, src);
   const hash = await sha256(src);
   const prev = manifest.datasets[CENSUS.id];
   if (prev?.sha256 === hash && !FORCE && existsSync(join(OUT, 'pop2020/index.json'))) {
@@ -149,7 +135,7 @@ async function buildCensus(manifest) {
   swapInto(tmp, dir);
 
   manifest.datasets[CENSUS.id] = {
-    title: CENSUS.title, page: CENSUS.page, url, sourceUpdated, sha256: hash, bytes: statSync(src).size,
+    title: CENSUS.title, page: CENSUS.page, url, sha256: hash, bytes: statSync(src).size,
     retrieved: fetched ? new Date().toISOString() : (prev?.retrieved ?? statSync(src).mtime.toISOString()), built: new Date().toISOString(), output: 'pop2020/', barangays: n, files: docs.size, population,
   };
   console.log(`census: ${n.toLocaleString('en')} barangays, ${population.toLocaleString('en')} people -> ${docs.size} files in public/data/pop2020`);
@@ -172,26 +158,75 @@ function writeCensusIndex(dir) {
 
 async function buildPovertyFile(manifest) {
   // psa.gov.ph sits behind a Cloudflare browser check, so this source can't be fetched by a script.
-  // Download the SAE tables in a browser and save them in data/raw/ with "sae" or "poverty" in the name.
-  const candidates = readdirSync(RAW).filter((f) => /sae|poverty/i.test(f) && /\.xlsx?$/i.test(f));
-  if (!candidates.length) {
-    console.warn(`poverty: skipped. psa.gov.ph blocks scripted downloads; save the SAE spreadsheet from ${POVERTY.page} into data/raw/ (name containing "sae" or "poverty") and run again`);
+  // Download the SAE workbooks in a browser and save them in data/raw/ with "sae" or "poverty" in the
+  // name. Every such workbook is read; the most recent release wins where they overlap.
+  const files = readdirSync(RAW).filter((f) => /sae|poverty/i.test(f) && /\.xlsx$/i.test(f)).sort();
+  if (!files.length) {
+    console.warn(`poverty: skipped. psa.gov.ph blocks scripted downloads; save the SAE workbooks from ${POVERTY.page} into data/raw/ (names containing "sae" or "poverty") and run again`);
     return 'skipped';
   }
-  const src = join(RAW, candidates.sort((a, b) => statSync(join(RAW, b)).mtimeMs - statSync(join(RAW, a)).mtimeMs)[0]);
-  const hash = await sha256(src);
+  const census = readJsonIf(join(OUT, 'pop2020/index.json'));
+  if (!census) throw new Error('needs the census build first (public/data/pop2020/index.json), to match PSA codes to current PSGC');
+  const hashes = await Promise.all(files.map((f) => sha256(join(RAW, f))));
+  const hash = createHash('sha256').update(hashes.join('') + JSON.stringify(manifest.datasets[CENSUS.id]?.sha256 ?? '')).digest('hex');
   if (manifest.datasets[POVERTY.id]?.sha256 === hash && !FORCE && existsSync(join(OUT, 'poverty/sae.json'))) {
-    console.log('poverty: spreadsheet unchanged since the last build; nothing to do');
+    console.log('poverty: workbooks unchanged since the last build; nothing to do');
     return 'unchanged';
   }
-  const doc = await buildPoverty(src, ExcelJS);
+  const manila = readJsonIf(join(OUT, 'pop2020/1380600000.json'));
+  const { doc, unmatched, missing } = await buildPoverty(files.map((f) => join(RAW, f)), ExcelJS, census, manila, {
+    source: POVERTY.title, sourceUrl: POVERTY.page,
+    note: 'Poverty incidence: share of the population below the official poverty threshold, in percent. est[year] = [incidence, coefficient of variation, 90% CI lower, 90% CI upper]. Highly urbanised cities have 2018 only. Manila is the district estimates weighted by 2020 population.',
+  });
+  for (const u of unmatched) console.warn(`poverty: row not matched to a current PSGC code: ${u}`);
+  if (missing.length) console.log(`poverty: no estimate for ${missing.length} places: ${missing.join(', ')}`);
+  const n = Object.keys(doc.areas).length;
+  check('poverty areas', n, POVERTY.expect.areas);
+  const bad = Object.entries(doc.areas).filter(([, a]) => Object.values(a.est).some(([pi]) => !(pi >= 0 && pi <= 100)));
+  if (bad.length) throw new Error(`poverty: incidence outside 0-100 for ${bad.map(([k]) => k).join(', ')}; not publishing`);
+
   const tmp = join(OUT, 'poverty.tmp');
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
   writeFileSync(join(tmp, 'sae.json'), JSON.stringify(doc));
   swapInto(tmp, join(OUT, 'poverty'));
-  manifest.datasets[POVERTY.id] = { title: POVERTY.title, page: POVERTY.page, file: src.split('/').pop(), sha256: hash, retrieved: new Date().toISOString(), output: 'poverty/sae.json', areas: Object.keys(doc.areas).length };
-  console.log(`poverty: ${Object.keys(doc.areas).length} areas from ${src.split('/').pop()}`);
+  manifest.datasets[POVERTY.id] = {
+    title: POVERTY.title, page: POVERTY.page, files: files.map((file, i) => ({ file, sha256: hashes[i] })), sha256: hash,
+    built: new Date().toISOString(), output: 'poverty/sae.json', areas: n, years: doc.years, missing: missing.length,
+  };
+  console.log(`poverty: ${n} cities and municipalities, ${doc.years.join(', ')}, from ${files.length} workbook${files.length > 1 ? 's' : ''}`);
+  return 'updated';
+}
+
+// ---- housing --------------------------------------------------------------------------------
+
+async function buildHousingFile(manifest) {
+  // BSP publishes the RPPI as a PDF report only, so the figures are transcribed by hand into
+  // data/manual/bsp-rppi.json (tracked in git, with page references). This step checks them and maps
+  // every city and municipality to its BSP area.
+  const srcPath = join(ROOT, 'data/manual/bsp-rppi.json');
+  const census = readJsonIf(join(OUT, 'pop2020/index.json'));
+  if (!census) throw new Error('needs the census build first (public/data/pop2020/index.json), to resolve area membership');
+  const hash = await sha256(srcPath);
+  if (manifest.datasets.bsp_rppi?.sha256 === hash && !FORCE && existsSync(join(OUT, 'housing/rppi.json'))) {
+    console.log('housing: unchanged since the last build; nothing to do');
+    return 'unchanged';
+  }
+  const src = JSON.parse(readFileSync(srcPath, 'utf8'));
+  for (const [id, a] of Object.entries(src.areas)) {
+    for (const k of ['yoy', 'qoq']) if (typeof a[k] !== 'number' || Math.abs(a[k]) > 50) throw new Error(`housing: ${id}.${k} = ${a[k]} looks wrong; not publishing`);
+    for (const [k, v] of Object.entries(a.median)) if (!(v > 500_000 && v < 50_000_000)) throw new Error(`housing: ${id} median ${k} = ${v} looks wrong; not publishing`);
+  }
+  const { doc, problems } = buildHousingDoc(src, census);
+  if (problems.length) throw new Error(`housing: area membership problems; not publishing\n  ${problems.join('\n  ')}`);
+  const tmp = join(OUT, 'housing.tmp');
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  writeFileSync(join(tmp, 'rppi.json'), JSON.stringify(doc));
+  swapInto(tmp, join(OUT, 'housing'));
+  const counts = Object.fromEntries(Object.entries(doc.areas).filter(([, a]) => a.places).map(([id, a]) => [id, a.places]));
+  manifest.datasets.bsp_rppi = { title: src.title, page: src.report, quarter: src.quarter, file: 'data/manual/bsp-rppi.json', sha256: hash, built: new Date().toISOString(), output: 'housing/rppi.json', places: counts };
+  console.log(`housing: ${src.quarter}, ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')} places; the rest are "other areas"`);
   return 'updated';
 }
 
@@ -208,6 +243,7 @@ const run = async (name, fn) => {
 if (only === 'index') { writeCensusIndex(join(OUT, 'pop2020')); process.exit(0); }
 if (!only || only === 'census') await run('census', buildCensus);
 if (!only || only === 'poverty') await run('poverty', buildPovertyFile);
+if (!only || only === 'housing') await run('housing', buildHousingFile);
 
 if (Object.values(results).includes('updated')) {
   manifest.generated = new Date().toISOString();

@@ -65,7 +65,7 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
             <Link href="/" className="inline-flex items-center no-underline">
               <img src="/logo.svg" width="272" height="60" alt="PlaceCheck home" className="block h-11 w-auto max-md:h-9" />
             </Link>
-            <div className="max-w-[300px] border-l border-ed-rule pl-6 text-[13px] leading-snug text-ed-ink-3 max-xl:hidden">
+            <div className="max-w-[300px] border-l border-ed-rule pl-6 font-mono-ed text-[10px] uppercase leading-tight tracking-[0.16em] text-ed-ink-3 max-xl:hidden">
               Area reports for any address in the Philippines, from open data
             </div>
             <div className="flex items-center gap-3.5 max-md:gap-2">
@@ -113,7 +113,7 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
               <p className="mt-5 max-w-measure leading-relaxed">PlaceCheck is an independent, nonpartisan civic technology project that puts the open data for any Philippine address on one page. It is not a government website; every figure links to the agency that published it, and figures describe areas, not people.</p>
               <div className="mt-6 flex flex-wrap gap-2.5">
                 {['Open source', 'Open data'].map((b) => (
-                  <span key={b} className="border border-white/50 px-2.5 py-1 font-mono-ed text-[11px] uppercase tracking-[0.14em] text-white/85">{b}</span>
+                  <span key={b} className="border border-white/50 px-2.5 py-1 font-mono-ed text-[10px] uppercase tracking-[0.14em] text-white/75">{b}</span>
                 ))}
               </div>
             </div>
@@ -128,11 +128,11 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
             ]} />
           </div>
           <div className="mt-14 flex flex-wrap items-center justify-between gap-6 border-t border-white/20 pt-7 max-md:mt-10">
-            <p className="m-0 font-mono-ed text-[11px] uppercase leading-relaxed tracking-[0.14em] text-white/70">
+            <p className="m-0 font-mono-ed text-[11px] uppercase leading-relaxed tracking-[0.1em] text-white/70 max-md:text-[10px]">
               Code MIT · Derived figures CC BY 4.0 · OSM and NOAH data ODbL · Boundaries CC BY-IGO · Source figures © their publishers
             </p>
             <a href="https://bettergov.ph/" target="_blank" rel="noreferrer" className="group inline-flex items-center gap-4 no-underline">
-              <span className="font-mono-ed text-[11px] uppercase tracking-[0.14em] text-white/70">A project of</span>
+              <span className="font-mono-ed text-[10px] uppercase tracking-[0.14em] text-white/70">A project of</span>
               <img src="https://bettergov.ph/logos/png/bettergov-inverse.png" width="600" height="150" alt="BetterGov.PH" className="block h-8 w-auto opacity-90 transition-opacity group-hover:opacity-100" />
             </a>
           </div>
@@ -145,7 +145,7 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
 function FooterCol({ title, links }: { title: string; links: { href: string; label: string; external?: boolean }[] }) {
   return (
     <div>
-      <h2 className="mb-5 font-mono-ed text-[12px] font-semibold uppercase tracking-[0.18em] text-white">{title}</h2>
+      <h2 className="mb-5 font-mono-ed text-[11px] font-medium uppercase tracking-[0.14em] text-white">{title}</h2>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {links.map((l) => (
           <li key={l.href}>

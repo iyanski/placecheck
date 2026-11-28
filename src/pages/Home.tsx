@@ -6,6 +6,7 @@ import { emptyReport, loadReport, type ReportParts } from '../lib/report';
 import { Link, navigate } from '../lib/router';
 import { reportUrl, searchUrl, placesUrl } from '../lib/urls';
 import { regions, type DirEntry } from '../lib/directory';
+import { DEFAULT_DESCRIPTION, PAGE_META, reportMeta, useMeta } from '../lib/seo';
 import { Report } from '../components/Report';
 import { SearchBox } from '../components/SearchBox';
 import { ArrowLink, Loading, Note, PageHero, StatusChip, Wrap, type Status } from '../components/ui';
@@ -30,10 +31,10 @@ export function HomeRoute({ params }: { params: URLSearchParams }) {
 
 function ReportRoute({ place }: { place: Place }) {
   const [parts, setParts] = useState<ReportParts>(emptyReport);
+  useMeta(reportMeta(place.label));
   useEffect(() => {
     let live = true;
     loadReport(place, (patch) => live && setParts((cur) => ({ ...cur, ...patch })));
-    document.title = `${place.label.split(',')[0]} · PlaceCheck`;
     return () => { live = false; };
   }, [place]);
   return <Report place={place} parts={parts} />;
@@ -42,9 +43,9 @@ function ReportRoute({ place }: { place: Place }) {
 /** Free-text search: Google's top match when configured, else Nominatim with a "which did you mean" list. */
 function SearchRoute({ q }: { q: string }) {
   const [state, setState] = useState<{ error?: string; results?: Place[] }>({});
+  useMeta({ title: `Search: ${q}`, description: DEFAULT_DESCRIPTION, noindex: true });
   useEffect(() => {
     let live = true;
-    document.title = `${q} · PlaceCheck`;
     (async () => {
       const coords = parseCoords(q);
       if (coords) return navigate(reportUrl({ ...coords, label: q, precision: 'exact' }), { replace: true });
@@ -96,15 +97,15 @@ const COVERS: { topic: string; status: Status; what: string }[] = [
   { topic: 'Schools', status: 'live', what: 'Mapped schools, colleges and universities within 1 km.' },
   { topic: 'Crime', status: 'context', what: 'Regional crime rates, clearance and perceived safety. The PNP publishes no open figures below the region.' },
   { topic: 'Noise', status: 'estimate', what: 'A modelled guess from nearby major roads, rail, airports and nightlife. Not a measurement.' },
-  { topic: 'Affluence', status: 'gap', what: 'City and municipal poverty incidence from PSA small area estimates. Coming next.' },
-  { topic: 'Housing', status: 'gap', what: 'No open local price or rent data yet. The BSP price index is national and regional only.' },
+  { topic: 'Affluence', status: 'context', what: 'Poverty incidence for the city or municipality, 2018 to 2023, from PSA small area estimates.' },
+  { topic: 'Housing', status: 'context', what: 'Median home prices and price change for the wider area, from the BSP property price index. No local rents yet.' },
 ];
 
 function Home() {
   const [q, setQ] = useState('');
   const [regs, setRegs] = useState<DirEntry[] | null>(null);
+  useMeta(PAGE_META['/']);
   useEffect(() => {
-    document.title = 'PlaceCheck · Area reports for the Philippines';
     regions().then(setRegs, () => setRegs([]));
   }, []);
   return (

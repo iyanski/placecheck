@@ -4,7 +4,7 @@ import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
-addEventListener('popstate', notify);
+if (typeof window !== 'undefined') addEventListener('popstate', notify);
 
 function subscribe(l: () => void) {
   listeners.add(l);
@@ -19,7 +19,8 @@ export function navigate(to: string, opts: { replace?: boolean; keepScroll?: boo
 
 /** Current path + query, re-rendering on navigation. */
 export function useLocation(): URL {
-  const href = useSyncExternalStore(subscribe, () => location.pathname + location.search);
+  const snap = () => location.pathname + location.search;
+  const href = useSyncExternalStore(subscribe, snap, snap); // server snapshot: build-time prerender sets a location
   return new URL(href, location.origin);
 }
 

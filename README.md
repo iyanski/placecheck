@@ -144,13 +144,13 @@ Without a Google key the site works fully on Nominatim and OpenStreetMap.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Start the development server |
-| `npm run build` | Type-check, then build the static site into `dist/` |
+| `npm run build` | Type-check, build the static site into `dist/`, then prerender every page with its metadata (`scripts/build-seo.mjs`) |
 | `npm run preview` | Serve `dist/` |
 | `npm run data` | Convert every hosted dataset from cached downloads in `data/raw/` (downloads only what's missing) |
-| `npm run data:refresh` | Re-download every hosted dataset's source and rebuild only what changed (SHA-256 compare), with sanity checks and an atomic swap; writes `public/data/manifest.json`. Add `-- --force` to rebuild anyway |
 | `npm run data -- census` | Census only: `public/data/pop2020/{psgc}.json` and `index.json` |
 | `npm run data -- index` | Rebuild only the census city index from existing files |
-| `npm run data -- poverty` | PSA small area estimates, once the spreadsheet is in `data/raw/` |
+| `npm run data -- poverty` | PSA small area poverty estimates from the workbooks in `data/raw/` (names containing "sae"), matched to current PSGC codes: `public/data/poverty/sae.json` |
+| `npm run data -- housing` | BSP property prices from `data/manual/bsp-rppi.json` (transcribed from the quarterly PDF), with every city mapped to its BSP area: `public/data/housing/rppi.json` |
 | `npm run typecheck` | `tsc -b` |
 | `npm run lint` | oxlint |
 
@@ -199,10 +199,17 @@ src/
 | Setting | Where | Notes |
 |---|---|---|
 | `VITE_MAP_API_KEY` | `.env` (gitignored) | Optional Google Maps Platform browser key. Needs the Maps JavaScript API and Places API (New). |
-| SPA fallback | Host config | Serve `index.html` for unknown paths so deep links like `/places/…/` and `/methodology/` load. |
+| `SITE_URL` | `.env` or build env | Public origin, e.g. `https://placecheck.example`. Needed for canonical links, `og:url`, absolute share images and `sitemap.xml`. |
+| SPA fallback | Host config | Fixed pages and the whole directory are prerendered, so only report links (`/?lat=…`) rely on it. Serve `index.html` for `/` with any query string, and `404.html` for unknown paths. |
 | Base path | `vite.config.ts` | `base: '/'`; the site expects to be served from a domain root. |
 
 `npm run build` produces a static `dist/` that any static host can serve.
+
+### Search, AI answer engines and link previews
+
+Crawlers and link previews mostly don't run JavaScript, so the build writes a real HTML file for each fixed page and for every region, province, city and municipality (about 1,750 pages). Each one carries its own title, description, canonical link, Open Graph and Twitter card (`public/og.png`), JSON-LD (WebSite with SearchAction, BreadcrumbList, AdministrativeArea, and a Dataset on `/data/`) and the page's content. The app replaces that content when it loads. The build also writes `sitemap.xml`, `robots.txt` (all crawlers welcome, AI crawlers included), `llms.txt` and `404.html`.
+
+Page titles and descriptions live in `src/lib/seo.ts`, which drives both the prerender and the `<head>` updates during in-app navigation. Place names are cached in `data/raw/places-hierarchy.json`, so builds work offline after the first one.
 
 ## Open data
 

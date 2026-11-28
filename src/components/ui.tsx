@@ -48,7 +48,7 @@ export type SourceLink = { label: string; href: string };
 export function SourceLine({ sources }: { sources: SourceLink[] }) {
   return (
     <p className="m-0 font-sans-ed text-[12px] leading-snug text-ed-ink-3">
-      Source{sources.length > 1 ? 's' : ''}:{' '}
+      <span className="mr-1.5 font-mono-ed text-[10px] uppercase tracking-[0.14em] text-ed-ink-2">Source{sources.length > 1 ? 's' : ''}</span>
       {sources.map((s, i) => (
         <span key={s.href}>
           {i > 0 && ' · '}
