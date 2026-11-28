@@ -125,7 +125,7 @@ Rules the code follows:
 | | |
 |---|---|
 | **Accessibility** | WCAG 2.2 AA is the target, not yet an audited claim. Keyboard-operable search suggestions (ARIA combobox) and sortable tables; hazard levels in words as well as colour; everything on the map also listed in text; no sideways scrolling at 375 px. |
-| **Privacy** | No accounts. Visits are counted with Google Analytics via Google Tag Manager (GTM-W54ZRWQS, in index.html; skipped on localhost) only after the visitor accepts in the consent bar (Consent Mode v2 defaults denied as a backstop; declining later clears _ga cookies and reloads) (src/components/ConsentBar.tsx, choice in localStorage `placecheck:consent`, footer "Cookie settings" reopens it). In-app navigation pushes a `pc_page_view` event without the address query. Search text goes to Google or Nominatim; map tiles and data load directly from their hosts. A report’s address is in its URL so it can be shared. |
+| **Privacy** | No accounts. Visits are counted with Google Analytics through Google Tag Manager (GTM-W54ZRWQS in `index.html`, never on localhost), and only after the visitor accepts in the consent bar (`src/components/ConsentBar.tsx`; choice kept in localStorage, “Cookie settings” in the footer reopens it). Declining later clears the `_ga` cookies and reloads without the tag. In-app page views are sent without the searched address. Search text goes to Google or Nominatim; map tiles and data load directly from their hosts. A report’s address is in its URL so it can be shared. |
 | **Security** | Static output only. The Google key is a browser key and ships in the bundle: restrict it by HTTP referrer and to the Maps JavaScript API and Places API (New). |
 
 ## Getting started
@@ -293,7 +293,7 @@ Credit the PSA as the source and PlaceCheck for the conversion (CC BY).
 
 ## Contributing
 
-Issues and pull requests are welcome. Keep to the project’s rules: cite the publisher for every new figure, show it at the level it is published, label anything modelled, and add a unit test for any parsing or matching logic. Run `npm test`, `npm run typecheck` and `npm run lint` before opening a pull request.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers the data and editorial rules, setup, and the checks to run. In short: cite the publisher for every new figure, show it at the level it is published, label anything modelled, and add a unit test for any parsing or matching logic.
 
 ## Licences and acknowledgements
 
