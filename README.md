@@ -255,7 +255,7 @@ In Claude (web or desktop), add a custom connector with the same URL. For a loca
 | Setting | Notes |
 |---|---|
 | `GOOGLE_MAPS_SERVER_KEY` | Optional. Google Maps Platform key with Places API (New), restricted to that API. |
-| `SITE_URL` | Optional. Adds `placecheckUrl` links to responses. On Vercel the build defaults it to the production domain. |
+| `SITE_URL` | Optional. Origin for the `placecheckUrl` links in responses; defaults to `https://placecheck.bettergov.ph`, like the site build. |
 
 ### Deploying to Vercel
 

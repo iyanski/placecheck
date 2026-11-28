@@ -22,9 +22,8 @@ const OUT = join(ROOT, '.vercel/output');
 const FUNC = join(OUT, 'functions/mcp.func');
 const skipSite = process.argv.includes('--mcp-only');
 
-// Canonical links and the sitemap need the public origin. On Vercel, default to the production domain.
+// SITE_URL falls back to build-seo's default (the production domain), not the *.vercel.app host.
 const env = { ...process.env, PLACECHECK_MCP: '1' }; // build-seo lists /mcp in llms.txt
-if (!env.SITE_URL && env.VERCEL_PROJECT_PRODUCTION_URL) env.SITE_URL = `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
 
 if (!skipSite) {
   const r = spawnSync('npm', ['run', 'build'], { cwd: ROOT, env, stdio: 'inherit' });

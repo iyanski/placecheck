@@ -23,7 +23,7 @@ const INSTRUCTIONS = `PlaceCheck answers "what is it like to live here?" for any
 - For a named city, municipality, province, region or barangay without an address, call search_places, then get_place_profile with its PSGC code.
 - Crime data stops at the region (that is all the PNP publishes). Cite sources and caveats when you relay figures, and lead with schools, amenities and transport before hazards and crime.`;
 
-const siteUrl = () => (process.env.SITE_URL || '').replace(/\/+$/, '') || undefined;
+const siteUrl = () => (process.env.SITE_URL || 'https://placecheck.bettergov.ph').replace(/\/+$/, '');
 
 const json = (value: unknown): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
 const fail = (message: string): CallToolResult => ({ isError: true, content: [{ type: 'text', text: message }] });
