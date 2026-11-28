@@ -60,15 +60,16 @@ export function Report({ place, parts }: { place: Place; parts: ReportParts }) {
               </div>
               <Glance parts={parts} />
             </div>
-            <Environment parts={parts} />
-            <Crime parts={parts} chain={chain} />
-            <People parts={parts} chain={chain} />
-            <Transport parts={parts} />
-            <Amenities parts={parts} />
+            {/* What people look for first (schools, shops, transport), then the area, then risks. */}
             <Schools parts={parts} />
-            <Noise parts={parts} />
+            <Amenities parts={parts} />
+            <Transport parts={parts} />
+            <People parts={parts} chain={chain} />
             <Affluence parts={parts} chain={chain} />
             <Housing parts={parts} chain={chain} />
+            <Noise parts={parts} />
+            <Environment parts={parts} />
+            <Crime parts={parts} chain={chain} />
           </div>
         </div>
       </Wrap>
@@ -136,10 +137,10 @@ function Glance({ parts }: { parts: ReportParts }) {
     <div>
       <p className="m-0 mb-4 font-mono-ed text-[11px] font-medium uppercase tracking-[0.14em] text-ed-ink-3">At a glance</p>
       <div className="grid grid-cols-2 gap-x-6 gap-y-6">
+        <Stat label="Schools nearby" value={pend(pois ? by(pois, 'school', 'college').length : null)} hint={`within ${metres(RADIUS_M)}`} />
+        <Stat label="Nearest transit" value={pend(pois ? (transit ? metres(transit.distance) : 'None mapped') : null)} hint={transit ? groupLabel(transit.group) : `within ${metres(RADIUS_M)}`} />
         <Stat label="Flood, 100-yr rain" value={pend(flood && HZ_WORD[flood.level])} hint="Project NOAH, this point" />
         <Stat label="Other hazards" value={pend(worstOther && HZ_WORD[worstOther.level])} hint={worstOther?.level ? HAZARD_LAYERS.find((l) => l.key === worstOther.key)?.label : 'landslide, debris flow, surge'} />
-        <Stat label="Schools nearby" value={pend(pois ? by(pois, 'school', 'college').length : null)} hint={`within ${metres(RADIUS_M)}`} />
-        <Stat label="Nearest transit" value={pend(pois ? (transit ? metres(transit.distance) : 'None') : null)} hint={transit ? groupLabel(transit.group) : `within ${metres(RADIUS_M)}`} />
         <Stat label="Noise" value={pend(noise?.band)} hint="estimate" />
         <Stat label="Crime data" value="Region" hint="finest level published" />
       </div>
@@ -348,7 +349,7 @@ function Transport({ parts }: { parts: ReportParts }) {
           const rail = by(all, 'rail'), bus = by(all, 'bus'), ferry = by(all, 'ferry');
           return (
             <StatGrid>
-              <Stat label="Nearest rail" value={rail[0] ? metres(rail[0].distance) : 'None'} hint={rail[0]?.name ?? `within ${metres(RADIUS_M)}`} />
+              <Stat label="Nearest rail" value={rail[0] ? metres(rail[0].distance) : 'None mapped'} hint={rail[0]?.name ?? `within ${metres(RADIUS_M)}`} />
               <Stat label="Bus stops" value={bus.length} hint={bus[0] ? `nearest ${metres(bus[0].distance)}` : 'mapped nearby'} />
               <Stat label="Hospitals and clinics" value={by(all, 'health').length} hint={by(all, 'health')[0] ? `nearest ${metres(by(all, 'health')[0].distance)}` : 'mapped nearby'} />
               <Stat label="Ferry terminals" value={ferry.length} hint={ferry[0] ? `nearest ${metres(ferry[0].distance)}` : 'mapped nearby'} />

@@ -15,6 +15,7 @@ import { CW, crimeByRegion, regionUrl, type CrimeLayer } from '../lib/crimewatch
 import { regions as loadRegions } from '../lib/directory';
 import { BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, OSM_SRC, SAE_SRC } from '../lib/sources';
 import { Loading, Note, SourceLine } from './ui';
+import { geoRank } from '../lib/regions';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -240,7 +241,7 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
     Promise.all([loadDoc(), loadFac()]).then(async ([d, f]) => {
       const sh = shownFacilities(f);
       if (f?.kinds.includes('hospitals')) {
-        const b = quintileBreaks(Object.entries(f.towns).map(([c, row]) => { const pop = d.towns[c]?.[0]; return pop ? ((countOf(row, 'amenities') ?? 0) / pop) * 1e4 : 0; }));
+        const b = quintileBreaks(Object.entries(f.towns).flatMap(([c, row]) => { const pop = d.towns[c]?.[0], n = countOf(row, 'amenities'); return pop && n != null ? [(n / pop) * 1e4] : []; }));
         if (b) SCALE.amenities = facilityScale(b, SCALE.amenities.title, SCALE.amenities.short);
       }
       if (sh.length) { setShown(sh); setMetric('schools'); }
@@ -401,7 +402,7 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
   // crime is a dependency because loading it fills the module-level CRIME that value() reads.
   const ranked = useMemo(() => (level ?? []).map((a) => ({ a, v: value(a, metric) })).sort((x, y) => (y.v ?? -1) - (x.v ?? -1) || x.a.name.localeCompare(y.a.name)), [level, metric, crime]);
   const crimeRows = useMemo(() => (crime && typeof crime === 'object'
-    ? Object.entries(crime.layer.regions).map(([psgc, v]) => ({ psgc, v, name: crime.names[psgc] ?? psgc })).sort((x, y) => y.v - x.v) : []), [crime]);
+    ? Object.entries(crime.layer.regions).map(([psgc, v]) => ({ psgc, v, name: crime.names[psgc] ?? psgc })).sort((x, y) => geoRank(x.psgc) - geoRank(y.psgc)) : []), [crime]);
   const max = Math.max(...ranked.map((r) => r.v ?? 0), 1);
   const headline = selected ? { pop: selected.pop, km2: selected.km2, pi: selected.pi, year: selected.year, cover: selected.cover } : doc && provinces ? { pop: doc.national[0], km2: provinces.reduce((t, p) => t + p.km2, 0) } : null;
   const scale = SCALE[metric];
@@ -452,7 +453,7 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
               <Tile label="People, 2020" value={headline.pop != null ? compact(headline.pop) : '–'} />
               <Tile label="Per km²" value={headline.pop != null && headline.km2 ? fmt.format(Math.round(headline.pop / headline.km2)) : '–'} />
               {selected ? <Tile label={`Poverty${selected.year ? `, ${selected.year}` : ''}`} value={selected.pi != null ? `${selected.pi.toFixed(1)}%` : '–'} />
-                : <Tile label="Provinces" value={String(provinces?.length ?? '–')} />}
+                : <Tile label="Provinces & districts" value={String(provinces?.length ?? '–')} />}
             </dl>
           )}
           {selected && selected.pi != null && (
@@ -469,7 +470,7 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
         </div>
 
         <div className="flex items-baseline justify-between px-5 pb-2 pt-4">
-          <h3 className="m-0 font-mono-ed text-[10px] font-medium uppercase tracking-[0.16em] text-ed-ink-3">{metric === 'crime' ? 'Regions' : selected ? 'Cities and municipalities' : 'Provinces and districts'}, by {SCALE[metric].short}</h3>
+          <h3 className="m-0 font-mono-ed text-[10px] font-medium uppercase tracking-[0.16em] text-ed-ink-3">{metric === 'crime' ? 'Regions, north to south' : `${selected ? 'Cities and municipalities' : 'Provinces and districts'}, by ${SCALE[metric].short}`}</h3>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 max-md:max-h-[420px]">
           {error && <Note tone="error">Couldn’t load the map data: {error}</Note>}
@@ -480,11 +481,10 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
             : <CrimeList rows={crimeRows} here={selected?.region} max={Math.max(...crimeRows.map((r) => r.v), 1)} />
           )}
           {level && metric !== 'crime' && (
-            <ol className="m-0 list-none p-0">
-              {ranked.map(({ a, v }, i) => {
+            <ul className="m-0 list-none p-0">
+              {ranked.map(({ a, v }) => {
                 const label = (
                   <span className="flex items-center gap-3">
-                    <span className="w-6 shrink-0 text-right font-mono-ed text-[11px] tabular-nums text-ed-ink-3">{v == null ? '' : i + 1}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="min-w-0 truncate">{a.name}</span>
@@ -506,7 +506,7 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
                   </li>
                 );
               })}
-            </ol>
+            </ul>
           )}
         </div>
         <div className="border-t border-ed-rule px-5 py-3">
@@ -552,13 +552,12 @@ function Legend({ metric }: { metric: Metric }) {
 /** Crime is region-level: rank the regions, each linking to its CrimeWatch page. */
 function CrimeList({ rows, here, max }: { rows: { psgc: string; name: string; v: number }[]; here?: string; max: number }) {
   return (
-    <ol className="m-0 list-none p-0">
-      {rows.map((r, i) => (
+    <ul className="m-0 list-none p-0">
+      {rows.map((r) => (
         <li key={r.psgc} className="border-b border-ed-rule">
           <a href={regionUrl(r.psgc)} aria-current={r.psgc === here ? 'true' : undefined}
             className={`block px-2 py-2 text-[14px] text-ed-ink no-underline hover:bg-ed-navy-tint focus-visible:bg-ed-navy-tint ${r.psgc === here ? 'bg-ed-navy-tint' : ''}`}>
             <span className="flex items-center gap-3">
-              <span className="w-6 shrink-0 text-right font-mono-ed text-[11px] tabular-nums text-ed-ink-3">{i + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 truncate">{r.name}{r.psgc === here && <span className="ml-2 font-mono-ed text-[10px] uppercase tracking-[0.12em] text-ed-ink-3">this region</span>}</span>
@@ -572,7 +571,7 @@ function CrimeList({ rows, here, max }: { rows: { psgc: string; name: string; v:
           </a>
         </li>
       ))}
-    </ol>
+    </ul>
   );
 }
 

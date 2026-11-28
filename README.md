@@ -111,7 +111,9 @@ flowchart LR
 | [PSGC boundaries](https://github.com/faeldon/philippines-json-maps) | NAMRIA and PSA via OCHA | Locating the point, directory | Region to barangay | CC BY-IGO |
 | [2020 Census of Population and Housing](https://data.humdata.org/dataset/popn-single-year-age-sex-and-barangay-census-2020) | PSA, via HDX | Population, age, sex | Barangay | CC BY |
 | [CrimeWatch open data](https://crimewatch.bettergov.ph/data/) | BetterGov.PH, from PNP, PSA and SWS | Crime indicators, 2024 city population | Region; city | CC BY 4.0 |
-| [Small Area Poverty Estimates](https://psa.gov.ph/statistics/poverty-sae/stat-tables) | PSA | Affluence (in progress) | City/municipality | PSA terms |
+| [Small Area Poverty Estimates](https://psa.gov.ph/statistics/poverty-sae/stat-tables) | PSA | Affluence (poverty incidence, 2018 to 2023) | City/municipality | PSA terms |
+| [Residential Property Price Index](https://www.bsp.gov.ph/Media_And_Research/RPPI/RPPI-Report-2026-Q1.pdf) | Bangko Sentral ng Pilipinas | Housing (median prices, Q1 2026) | Five BSP areas | BSP terms |
+| [Critical facilities](https://huggingface.co/datasets/bettergovph/critical-facilities) | UP WebGIS, via BetterGov.PH | Hospitals and health facilities per city | Point, city | Licence to confirm |
 
 Rules the code follows:
 
@@ -288,7 +290,7 @@ Credit the PSA as the source and PlaceCheck for the conversion (CC BY).
 - Crime figures stop at the region; the PNP publishes nothing lower as open data.
 - OpenStreetMap coverage is thorough in large cities and patchy elsewhere, so a short list can mean unmapped, not absent.
 - Dense Metro Manila OSM tiles are 2 to 6 MB each. Precomputed per-barangay summaries would make phone reports much lighter.
-- Census figures are from May 2020. Poverty estimates and housing data are not wired in yet.
+- Census figures are from May 2020. Poverty estimates are for 2023 in most places but 2018 for highly urbanised cities, and housing prices cover five BSP areas, not individual cities.
 - Simplified boundaries can place a point near a border in the neighbouring barangay.
 
 ## Contributing

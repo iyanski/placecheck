@@ -112,6 +112,7 @@ const SOURCES: { name: string; href: string; publisher: string; used: string; le
   { name: '2020 Census of Population and Housing', href: 'https://data.humdata.org/dataset/popn-single-year-age-sex-and-barangay-census-2020', publisher: 'Philippine Statistics Authority, via HDX', used: 'Barangay and city population, age, sex', level: 'Barangay', licence: 'CC BY', vintage: 'May 2020' },
   { name: 'CrimeWatch open data', href: `${CW}/data/`, publisher: 'BetterGov.PH, from PNP, PSA and SWS', used: 'Regional crime indicators, 2024 city population', level: 'Region; city for population', licence: 'CC BY 4.0', vintage: 'Latest published year' },
   { name: 'Small Area Poverty Estimates', href: 'https://psa.gov.ph/statistics/poverty-sae/stat-tables', publisher: 'Philippine Statistics Authority', used: 'Affluence', level: 'City/municipality', licence: 'PSA terms', vintage: '2018, 2021 and 2023' },
+  { name: 'Critical facilities', href: 'https://huggingface.co/datasets/bettergovph/critical-facilities', publisher: 'UP WebGIS, via BetterGov.PH', used: 'Hospitals, rural health units and barangay health stations per city', level: 'Point, counted per city', licence: 'Being confirmed with BetterGov.PH', vintage: '2026 extract' },
   { name: 'Residential Property Price Index', href: 'https://www.bsp.gov.ph/Media_And_Research/RPPI/RPPI-Report-2026-Q1.pdf', publisher: 'Bangko Sentral ng Pilipinas', used: 'Housing', level: 'Five areas (NCR, Balance GMA, Metro Cebu, Metro Mindanao, other)', licence: 'BSP terms', vintage: 'Q1 2026' },
 ];
 
