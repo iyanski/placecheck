@@ -5,7 +5,7 @@ import type { ReportParts } from '../lib/report';
 import type { Place } from '../lib/geocode';
 import { HAZARD_LAYERS, type HazardLevel, type HazardResult } from '../lib/hazards';
 import { by, nearest, noiseEstimate, RADIUS_M, type Poi, type PoiGroup } from '../lib/osm';
-import { placeUrl, type Metric } from '../lib/crimewatch';
+import { placeUrl, regionUrl, type Metric } from '../lib/crimewatch';
 import { BOUNDARY_SRC, CW_SRC, NOAH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
 import { HOUSING_LEDE, HousingStats } from './HousingStats';
 import { POVERTY_LEDE, PovertyStats } from './PovertyStats';
@@ -210,6 +210,23 @@ const unitFmt = (v: number, unit: string) =>
   unit === 'percent' ? `${v.toFixed(1)}%` : unit.startsWith('per100k') ? v.toFixed(1) : fmt.format(v);
 const unitHint = (unit: string) => (unit === 'per100k' ? 'per 100,000 people a year' : unit === 'per100k-month' ? 'per 100,000 people a month' : '');
 
+/**
+ * Hand-off to CrimeWatch, which has the full series, breakdowns and methodology. PlaceCheck shows the
+ * latest regional figures only.
+ */
+export function CrimeWatchLink({ regionPsgc, regionName, place }: { regionPsgc: string; regionName: string; place?: { name: string; slug: string } }) {
+  const cls = 'group inline-flex items-center gap-1.5 font-semibold text-ed-navy no-underline hover:text-ed-red';
+  return (
+    <div className="flex max-w-measure flex-col gap-2 border-l-[3px] border-ed-navy bg-ed-navy-tint px-4 py-3 text-[15px] text-ed-ink-2">
+      <p className="m-0">Trends since 2016, crime types, clearance and how the figures are made are on <strong className="font-semibold text-ed-ink">CrimeWatch</strong>, BetterGov’s crime data site.</p>
+      <p className="m-0 flex flex-wrap gap-x-5 gap-y-1">
+        <a href={regionUrl(regionPsgc)} className={cls}>{regionName} on CrimeWatch<span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">↗</span></a>
+        {place && <a href={placeUrl(place.slug)} className={cls}>{place.name} on CrimeWatch<span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">↗</span></a>}
+      </p>
+    </div>
+  );
+}
+
 /** Regional CrimeWatch indicators with the national comparator. */
 export function CrimeStats({ metrics }: { metrics: Metric[] }) {
   if (!metrics.length) return <Note>No regional figures found for this region.</Note>;
@@ -229,10 +246,11 @@ function Crime({ parts, chain }: { parts: ReportParts; chain: AreaChain | null }
   const where = chain?.barangay ? barangayTitle(chain.barangay.name) : chain?.municity?.name ?? 'this area';
   return (
     <Section id="crime" title={`Regional context: ${chain?.region.name ?? 'region'}`} status="context" meta={`Whole region, not ${where}`}
-      sources={[CW_SRC, ...(pop ? [{ label: `CrimeWatch page for ${pop.name}`, href: placeUrl(pop.slug) }] : [])]}>
+      sources={[CW_SRC, ...(chain ? [{ label: `CrimeWatch: ${chain.region.name}`, href: regionUrl(chain.region.psgc) }] : [])]}>
       <Async value={parts.crime} loading="Loading regional crime figures">
         {(ms) => <CrimeStats metrics={ms} />}
       </Async>
+      {chain && <CrimeWatchLink regionPsgc={chain.region.psgc} regionName={chain.region.name} place={pop && !pop.suspect ? { name: pop.name, slug: pop.slug } : undefined} />}
       <Note>
         <strong className="font-semibold text-ed-ink">No local crime figures are published.</strong> The PNP releases open crime data only down to the region. City and police-station figures could come from eFOI requests or LGU peace-and-order plans.
       </Note>

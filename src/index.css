@@ -45,3 +45,14 @@ h1, h2, h3 { text-wrap: balance; }
 .skip-link:focus { top: 0.5rem; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Home map tooltip */
+.pc-tip .maplibregl-popup-content { border-radius: 2px; border: 1px solid var(--color-ed-rule-strong); padding: 10px 12px; font: 13px/1.45 var(--font-sans-ed); color: var(--color-ed-ink); box-shadow: 0 6px 20px rgb(12 27 51 / 0.14); }
+.pc-tip .maplibregl-popup-tip { display: none; }
+.pc-tip-name { font-family: var(--font-serif-ed); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 4px; }
+.pc-tip-row { display: flex; align-items: center; gap: 8px; }
+.pc-tip-row b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.pc-tip-sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.pc-tip-none { color: var(--color-ed-ink-3); }
+.pc-tip-hint { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--color-ed-rule); color: var(--color-ed-ink-3); font-size: 12px; }
+.maplibregl-ctrl-group { border-radius: 2px !important; box-shadow: 0 1px 4px rgb(12 27 51 / 0.12) !important; }

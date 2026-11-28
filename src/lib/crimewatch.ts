@@ -33,6 +33,27 @@ export async function regionalCrime(regionPsgc: string): Promise<Metric[]> {
   });
 }
 
+/** One crime indicator for every region, for the home map. */
+export type CrimeLayer = { id: string; label: string; unit: string; caveat?: string; period: string; national?: number; regions: Record<string, number> };
+
+/**
+ * The latest period that most regions report, so the map compares like with like. Regions are keyed by
+ * PSGC as the boundaries are; CrimeWatch's own national row is 'PH'.
+ */
+export async function crimeByRegion(id = 'poi_index_rate'): Promise<CrimeLayer | undefined> {
+  const [rows, inds] = await Promise.all([obs(), indicators()]);
+  const ok = rows.filter((o) => o.i === id && o.v != null && o.s === 'ok');
+  const byPeriod = new Map<string, Obs[]>();
+  for (const o of ok) if (o.g !== 'PH') byPeriod.set(o.p, [...(byPeriod.get(o.p) ?? []), o]);
+  const most = Math.max(0, ...[...byPeriod.values()].map((v) => v.length));
+  const period = [...byPeriod.keys()].filter((k) => byPeriod.get(k)!.length >= most * 0.8).sort().at(-1);
+  const meta = inds.find((x) => x.id === id);
+  if (!period) return undefined;
+  const regions = Object.fromEntries(byPeriod.get(period)!.map((o) => [o.g, o.v!]));
+  const national = ok.find((o) => o.g === 'PH' && o.p === period)?.v ?? undefined;
+  return { id, label: meta?.label ?? 'Index crime rate', unit: meta?.unit ?? 'per 100,000 people', caveat: meta?.caveat, period, national, regions };
+}
+
 // ---- Population ----------------------------------------------------------------
 
 export type PopRow = { suspect?: boolean; slug: string; name: string; type: string; region: string; parent: string; pop2015?: number; pop2020?: number; pop2024?: number; growth?: number };
@@ -106,3 +127,13 @@ export async function populationFor(chain: AreaChain): Promise<PopRow | undefine
 }
 
 export const placeUrl = (slug: string) => `${CW}/places/${slug}/`;
+
+/** CrimeWatch names regions by slug, not PSGC. Keyed by the first two PSGC digits. */
+const REGION_SLUG: Record<string, string> = {
+  '01': 'ilocos-region', '02': 'cagayan-valley', '03': 'central-luzon', '04': 'calabarzon', '05': 'bicol-region',
+  '06': 'western-visayas', '07': 'central-visayas', '08': 'eastern-visayas', '09': 'zamboanga-peninsula',
+  '10': 'northern-mindanao', '11': 'davao-region', '12': 'soccsksargen', '13': 'ncr', '14': 'car', '16': 'caraga',
+  '17': 'mimaropa', '18': 'negros-island-region', '19': 'barmm',
+};
+/** CrimeWatch's page for a region (crime figures stop there), or its region list if the code is unknown. */
+export const regionUrl = (psgc: string) => { const s = REGION_SLUG[psgc.padStart(10, '0').slice(0, 2)]; return s ? `${CW}/regions/${s}/` : `${CW}/regions/`; };

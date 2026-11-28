@@ -77,7 +77,7 @@ function Methodology() {
       </Part>
       <Part id="figures" title="Each section">
         <p><strong>Environment.</strong> Project NOAH hazard polygons for flood (5, 25 and 100-year rain return periods), landslide, debris flow and storm surge (advisory levels 1 to 4) are tested against the exact point. “None mapped” means no NOAH polygon covers the point, not that it is safe.</p>
-        <p><strong>Crime.</strong> CrimeWatch’s regional indicators: index crime rate, murder rate, peace and order crime rate, clearance efficiency and the share who feel safe, each with the national figure. The PNP publishes no open crime data below the region.</p>
+        <p><strong>Crime.</strong> CrimeWatch’s regional indicators: index crime rate, murder rate, peace and order crime rate, clearance efficiency and the share who feel safe, each with the national figure. The PNP publishes no open crime data below the region. For the full series, crime types and how each rate is calculated, see <a href={`${CW}/methodology/`} className="text-ed-navy underline underline-offset-2">CrimeWatch’s methodology</a> and its <a href={`${CW}/regions/`} className="text-ed-navy underline underline-offset-2">region pages</a>.</p>
         <p><strong>People.</strong> The 2020 census by barangay and single year of age. Median age is interpolated from single-year counts. City totals add up their barangays; 2024 city population comes from CrimeWatch’s PSA-based table.</p>
         <p><strong>Transport, amenities and schools.</strong> OpenStreetMap features within 1 km, measured in a straight line. Schools count campuses (amenity tags), not individual buildings. OpenStreetMap is detailed in large cities and patchy elsewhere.</p>
         <p><strong>Noise.</strong> A score from distance to motorways, trunk and primary roads (up to 300 m), rail stations, airports (up to 5 km) and clusters of three or more bars or karaoke venues. It ranks places roughly; it does not predict decibels.</p>
@@ -210,7 +210,7 @@ function Privacy() {
         <p>Address searches are sent to {googleEnabled ? <><strong>Google Maps</strong> (as you type, for suggestions), or to </> : null}<strong>Nominatim</strong>, the OpenStreetMap geocoder, to find coordinates. Their privacy policies apply: <Ext href="https://policies.google.com/privacy">Google</Ext>, <Ext href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap Foundation</Ext>.</p>
       </Part>
       <Part id="data" title="Loading a report">
-        <p>Your browser fetches map tiles and data files directly from their hosts: Hugging Face (hazards, OpenStreetMap), GitHub (boundaries), CrimeWatch, BetterGov.PH (footer logo), {googleEnabled ? 'Google Maps' : 'OpenStreetMap tile servers'} and this site. Each host sees your IP address and the area being loaded, as with any website.</p>
+        <p>Your browser fetches map tiles and data files directly from their hosts: Hugging Face (hazards, OpenStreetMap), GitHub (boundaries and map label fonts), CrimeWatch, BetterGov.PH (footer logo), {googleEnabled ? 'Google Maps' : 'OpenStreetMap tile servers'} and this site. Each host sees your IP address and the area being loaded, as with any website.</p>
       </Part>
       <Part id="links" title="Links you share">
         <p>A report’s address and coordinates are in its URL so it can be bookmarked and shared. Anyone you send the link to sees that address.</p>

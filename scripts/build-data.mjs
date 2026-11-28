@@ -4,7 +4,7 @@
 // own files and is deliberately not touched here.
 //
 //   npm run data              build from the source files in data/raw/ (the census downloads once if missing)
-//   npm run data -- census    one dataset: census | poverty | housing | index
+//   npm run data -- census    one dataset: census | poverty | housing | map | facilities | index
 //   add --force               rebuild even when the source is unchanged
 //
 // Outputs:
@@ -12,19 +12,26 @@
 //   public/data/pop2020/index.json             city/municipality totals, for directory pages
 //   public/data/poverty/sae.json               PSA small area poverty estimates 2018-2023 (city/municipality)
 //   public/data/housing/rppi.json              BSP property prices for its five areas, and which area each city is in
+//   public/data/map/places.json                population and poverty per province and per city, for the home page map
+//   public/data/map/facilities.json            mapped schools, hospitals and amenities per city (OpenStreetMap), for the map
 //   public/data/manifest.json                  provenance: source URL, retrieval time, SHA-256, counts
 //
 // Each dataset is built into a temporary folder, checked, and only then swapped in, so a failed or
 // suspicious run never leaves the site with half-written data.
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import ExcelJS from 'exceljs';
 import { rowReader, groupByMunicity } from './lib/census.mjs';
 import { buildPoverty } from './lib/poverty.mjs';
 import { buildHousingDoc } from './lib/housing.mjs';
+import { hierarchy } from './lib/hierarchy.mjs';
+import { buildMapDoc } from './lib/mapdata.mjs';
+import { BOUNDARY_BASE } from './lib/hierarchy.mjs';
+import { KINDS, PH_BBOX, Z, breaks, countFacilities, countHealth, locator, tileX, tileY } from './lib/facilities.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const RAW = join(ROOT, 'data/raw');
@@ -68,10 +75,17 @@ async function sha256(path) {
 }
 
 /** Downloads url to dest unless it is already there, via a .part file so an interrupted download never looks complete. */
-async function download(url, dest) {
+async function download(url, dest, headers = {}) {
   if (existsSync(dest)) { console.log(`cached ${dest}`); return false; }
   console.log(`downloading ${url}`);
-  const res = await fetch(url, { redirect: 'follow' });
+  let res;
+  for (let attempt = 0; ; attempt++) {
+    res = await fetch(url, { redirect: 'follow', headers });
+    if (res.ok || attempt >= 4 || ![429, 502, 503, 504].includes(res.status)) break;
+    const wait = Number(res.headers.get('retry-after')) * 1000 || 15000 * 2 ** attempt;
+    console.log(`HTTP ${res.status}; retrying in ${Math.round(wait / 1000)} s`);
+    await new Promise((r) => setTimeout(r, wait));
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   await pipeline(Readable.fromWeb(res.body), createWriteStream(dest + '.part'));
   renameSync(dest + '.part', dest);
@@ -230,6 +244,173 @@ async function buildHousingFile(manifest) {
   return 'updated';
 }
 
+// ---- map ------------------------------------------------------------------------------------
+
+async function buildMapFile(manifest) {
+  // Derived from the census index and the poverty document, grouped by the PSGC hierarchy. Cheap, so
+  // it is always rebuilt.
+  const census = readJsonIf(join(OUT, 'pop2020/index.json'));
+  const poverty = readJsonIf(join(OUT, 'poverty/sae.json'));
+  if (!census || !poverty) throw new Error('needs the census and poverty builds first');
+  const regions = await hierarchy(RAW, 'map');
+  if (!regions.length) throw new Error('no PSGC hierarchy (offline and nothing cached)');
+  const { doc, missing } = buildMapDoc(regions, census, poverty, {
+    note: 'towns[psgc] = [population 2020, poverty incidence %, year]. provinces[psgc] and national = [population, incidence, year, share of population covered]: the average of town estimates weighted by population, for the latest year covering at least half the population. Not a PSA provincial estimate.',
+    sources: [census.source ?? 'PSA 2020 Census of Population and Housing', poverty.source],
+  });
+  const n = Object.keys(doc.towns).length;
+  check('map: towns', n, [1550, 1700]);
+  check('map: provinces', Object.keys(doc.provinces).length, [80, 100]);
+  check('map: national population', doc.national[0], [105e6, 112e6]);
+  if (missing.length > 20) throw new Error(`map: ${missing.length} towns have no census figure; not publishing\n  ${missing.slice(0, 20).join('\n  ')}`);
+  const tmp = join(OUT, 'map.tmp');
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  writeFileSync(join(tmp, 'places.json'), JSON.stringify(doc));
+  swapInto(tmp, join(OUT, 'map'));
+  manifest.datasets.map = { built: new Date().toISOString(), output: 'map/places.json', from: ['census2020', 'poverty_sae'], towns: n, provinces: Object.keys(doc.provinces).length };
+  console.log(`map: ${Object.keys(doc.provinces).length} provinces/districts, ${n} towns${missing.length ? `; no census figure for ${missing.join(', ')}` : ''}`);
+  return 'updated';
+}
+
+// ---- facilities -----------------------------------------------------------------------------
+
+const OSM_TILES = 'https://huggingface.co/datasets/bettergovph/ph-osm-pmtiles/resolve/main/ph_osm.pmtiles';
+const HEALTH = { page: 'https://huggingface.co/datasets/bettergovph/critical-facilities', url: 'https://huggingface.co/datasets/bettergovph/critical-facilities/resolve/main/facilities.json', file: 'critical-facilities.json' };
+const FACILITY_LAYERS = ['education_facilities', 'health_facilities', 'financial_services', 'points_of_interest'];
+
+async function buildFacilitiesFile(manifest) {
+  // Downloads BetterGov's OpenStreetMap archive once into data/raw (one request: thousands of tile
+  // range requests get rate-limited by Hugging Face), then reads every z12 tile over the Philippines
+  // from disk and counts places per city/municipality. Not run by default. Run with:
+  //   npm run data -- facilities            (add --force to download a fresh copy of the archive)
+  const { PMTiles } = await import('pmtiles');
+  const { VectorTile } = await import('@mapbox/vector-tile');
+  const { PbfReader } = await import('pbf');
+  const { feature } = await import('topojson-client');
+  const census = readJsonIf(join(OUT, 'pop2020/index.json'));
+  const places = readJsonIf(join(OUT, 'map/places.json'));
+  if (!census || !places) throw new Error('needs the census and map builds first');
+  const regions = await hierarchy(RAW, 'facilities');
+  if (!regions.length) throw new Error('no PSGC hierarchy (offline and nothing cached)');
+
+  // City/municipality boundaries, medium resolution (the same files the directory uses).
+  const provs = regions.flatMap((r) => r.children);
+  const areas = [];
+  let k = 0;
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (k < provs.length) {
+      const p = provs[k++];
+      const url = `${BOUNDARY_BASE}/provdists/medres/municities-provdist-${Number(p.psgc)}.topo.0.01.json`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+      const topo = await res.json();
+      const fc = feature(topo, Object.values(topo.objects)[0]);
+      for (const f of fc.features) areas.push({ psgc: String(f.properties.adm3_psgc).padStart(10, '0'), geometry: f.geometry });
+    }
+  }));
+  console.log(`facilities: ${areas.length} city/municipality boundaries loaded; reading OSM tiles…`);
+  const locate = locator(areas);
+
+  const local = join(RAW, 'ph_osm.pmtiles');
+  if (FORCE && existsSync(local)) renameSync(local, local + '.old');
+  // A Hugging Face login (HF_TOKEN, or the token `hf auth login` saves) raises the rate limit. It is
+  // sent to huggingface.co only; fetch drops it on the redirect to the file CDN.
+  const tokenFile = join(process.env.HF_HOME ?? join(homedir(), '.cache/huggingface'), 'token');
+  const token = process.env.HF_TOKEN || (existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : '');
+  const auth = token ? { Authorization: `Bearer ${token}` } : {};
+  await download(OSM_TILES, local, auth);
+  const healthPath = join(RAW, HEALTH.file);
+  if (FORCE && existsSync(healthPath)) renameSync(healthPath, healthPath + '.old');
+  await download(HEALTH.url, healthPath, auth);
+  console.log(`facilities: archive is ${(statSync(local).size / 1e6).toFixed(0)} MB`);
+  const fd = openSync(local, 'r');
+  const archive = new PMTiles({
+    getKey: () => local,
+    getBytes: async (offset, length) => {
+      const buf = Buffer.alloc(length);
+      readSync(fd, buf, 0, length, offset);
+      return { data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + length) };
+    },
+  });
+  const header = await archive.getHeader();
+  const [w, s, e, nn] = PH_BBOX;
+  const coords = [];
+  for (let x = tileX(w); x <= tileX(e); x++) for (let y = tileY(nn); y <= tileY(s); y++) coords.push([x, y]);
+  let read = 0, empty = 0, done = 0;
+  async function* tiles() {
+    const queue = coords.slice();
+    const CONC = 8;
+    const pending = new Map();
+    const start = ([x, y]) => {
+      const key = `${x},${y}`;
+      pending.set(key, archive.getZxy(Z, x, y).then((r) => ({ key, x, y, r })).catch((err) => ({ key, x, y, err })));
+    };
+    while (queue.length || pending.size) {
+      while (queue.length && pending.size < CONC) start(queue.shift());
+      const { key, x, y, r, err } = await Promise.race(pending.values());
+      pending.delete(key);
+      if (++done % 2000 === 0) console.log(`facilities: ${done.toLocaleString('en')} of ${coords.length.toLocaleString('en')} tiles checked`);
+      if (err) throw new Error(`tile ${Z}/${x}/${y}: ${err.message}`);
+      if (!r) { empty++; continue; }
+      read++;
+      const vt = new VectorTile(new PbfReader(new Uint8Array(r.data)));
+      const layers = {};
+      for (const name of FACILITY_LAYERS) {
+        const layer = vt.layers[name];
+        if (!layer) continue;
+        layers[name] = Array.from({ length: layer.length }, (_, i) => {
+          const f = layer.feature(i);
+          return { id: f.id, tags: f.properties, rings: f.loadGeometry(), extent: f.extent };
+        });
+      }
+      yield { x, y, layers };
+    }
+  }
+  const { counts, outside, seen } = await countFacilities(tiles(), locate);
+  const healthRecords = JSON.parse(readFileSync(healthPath, 'utf8'));
+  const healthOutside = countHealth(Array.isArray(healthRecords) ? healthRecords : healthRecords.features ?? [], locate, counts);
+
+  const towns = {}, provinces = {};
+  const rate = (c, pop) => (pop ? Math.round((c / pop) * 1e4 * 100) / 100 : null);
+  for (const r of regions) for (const p of r.children) {
+    const sum = KINDS.map(() => 0);
+    let pop = 0;
+    for (const m of p.children) {
+      const c = counts[m.psgc] ?? KINDS.map(() => 0);
+      const tp = places.towns[m.psgc]?.[0] ?? null;
+      towns[m.psgc] = c;
+      if (tp) { pop += tp; c.forEach((v, i) => (sum[i] += v)); }
+    }
+    provinces[p.psgc] = sum;
+  }
+  const total = KINDS.map((_, i) => Object.values(towns).reduce((t, c) => t + c[i], 0));
+  check('facilities: schools', total[0], [5000, 200000]);
+  check('facilities: health facilities', total[1], [10000, 60000]);
+  check('facilities: hospitals', total[3], [500, 5000]);
+  check('facilities: amenities', total[2], [2000, 300000]);
+  const scale = Object.fromEntries(KINDS.map((kind, i) => [kind, breaks(Object.entries(towns).map(([c, v]) => rate(v[i], places.towns[c]?.[0])).filter((x) => x != null))]));
+  const doc = {
+    source: 'Schools and amenities: OpenStreetMap contributors (ODbL), via BetterGov.PH ph-osm-pmtiles (HOT exports). Health facilities: UP WebGIS critical facilities, via BetterGov.PH critical-facilities',
+    sourceUrl: 'https://huggingface.co/datasets/bettergovph/ph-osm-pmtiles',
+    healthSourceUrl: HEALTH.page,
+    retrieved: new Date().toISOString(),
+    note: 'Places per city/municipality and province: [schools, health facilities, amenities, hospitals]. Schools and amenities (markets, supermarkets, malls, banks, pharmacies, police and fire stations) are what is mapped in OpenStreetMap, thorough in cities and patchy in rural areas. Health facilities are hospitals, rural health units and barangay health stations from UP WebGIS; hospitals are those named hospital, medical center or infirmary. breaks are per 10,000 people (2020 census).',
+    kinds: KINDS, breaks: scale, totals: total, towns, provinces,
+  };
+  const tmp = join(OUT, 'map-fac.tmp');
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  writeFileSync(join(tmp, 'facilities.json'), JSON.stringify(doc));
+  // Swap only this file: map/ also holds places.json.
+  renameSync(join(tmp, 'facilities.json'), join(OUT, 'map/facilities.json'));
+  rmSync(tmp, { recursive: true, force: true });
+  manifest.datasets.osm_facilities = { title: doc.source, page: doc.sourceUrl, archive: OSM_TILES, built: doc.retrieved, output: 'map/facilities.json', tiles: { checked: coords.length, read, empty, maxZoom: header.maxZoom }, totals: Object.fromEntries(KINDS.map((k2, i) => [k2, total[i]])), unassigned: outside, objects: seen, health: { page: HEALTH.page, file: `data/raw/${HEALTH.file}`, sha256: await sha256(healthPath), records: healthRecords.length ?? null, unassigned: healthOutside } };
+  console.log(`facilities: ${read} tiles with data; ${total[0].toLocaleString('en')} schools, ${total[1].toLocaleString('en')} health facilities (${total[3].toLocaleString('en')} hospitals), ${total[2].toLocaleString('en')} amenities; ${outside + healthOutside} outside every boundary`);
+  console.log(`facilities: class breaks per 10,000 people: ${KINDS.map((k2) => `${k2} ${JSON.stringify(scale[k2])}`).join(', ')}`);
+  return 'updated';
+}
+
 // ---- main -----------------------------------------------------------------------------------
 
 const manifest = readManifest();
@@ -244,6 +425,8 @@ if (only === 'index') { writeCensusIndex(join(OUT, 'pop2020')); process.exit(0);
 if (!only || only === 'census') await run('census', buildCensus);
 if (!only || only === 'poverty') await run('poverty', buildPovertyFile);
 if (!only || only === 'housing') await run('housing', buildHousingFile);
+if (!only || only === 'map') await run('map', buildMapFile);
+if (only === 'facilities') await run('facilities', buildFacilitiesFile);
 
 if (Object.values(results).includes('updated')) {
   manifest.generated = new Date().toISOString();

@@ -8,7 +8,7 @@ import { useEffect } from 'react';
 export const SITE_NAME = 'PlaceCheck';
 export const SITE_TAGLINE = 'Area reports for any address in the Philippines';
 export const DEFAULT_DESCRIPTION =
-  'Flood and landslide risk, population, poverty, crime context, transport, schools and amenities for any address in the Philippines. Every figure names its open-data source.';
+  'Schools, transport, shops and health care nearby, plus population, poverty, flood and landslide risk and crime context, for any address in the Philippines. Every figure names its open-data source.';
 
 export type Meta = { title: string; description: string; noindex?: boolean };
 
@@ -55,11 +55,11 @@ export function useMeta(meta: Meta | null) {
 /** Region, province or city directory page. `within` is the parent area's name, if any. */
 export const placeMeta = (name: string, within?: string): Meta => ({
   title: within ? `${name}, ${within}` : name,
-  description: `${name}${within ? `, ${within}` : ''}: 2020 census population by barangay, poverty incidence, regional crime context, and an area report for every barangay with flood and landslide hazard, transport, schools and amenities.`,
+  description: `${name}${within ? `, ${within}` : ''}: schools, transport and amenities in an area report for every barangay, with 2020 census population, poverty incidence, flood and landslide hazard and regional crime context.`,
 });
 
 /** Area report for a point. */
 export const reportMeta = (label: string): Meta => ({
   title: `${label.split(',')[0]} area report`,
-  description: `Flood, landslide and storm surge hazard, population, transport, schools and amenities near ${/philippines/i.test(label) ? label : `${label}, Philippines`}, from open data.`,
+  description: `Schools, transport and amenities near ${/philippines/i.test(label) ? label : `${label}, Philippines`}, with population, flood, landslide and storm surge hazard, from open data.`,
 });
