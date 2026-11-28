@@ -5,9 +5,13 @@
 import { renderToString } from 'react-dom/server';
 import App from './App';
 import { HeaderSearch, Shell } from './components/Shell';
-import { MonoTh, PageHero, TableWrap, Wrap } from './components/ui';
+import { MonoTh, PageHero, Section, TableWrap, Wrap } from './components/ui';
+import { FACILITY_LEDE, FacilityStats } from './components/FacilityStats';
+import type { FacilityView } from './lib/facilities';
+import { CENSUS_SRC, HEALTH_SRC, OSM_SRC } from './lib/sources';
 import { Link } from './lib/router';
 
+export { facilityView } from './lib/facilities';
 export { DEFAULT_DESCRIPTION, PAGE_META, SITE_NAME, SITE_TAGLINE, fullTitle, placeMeta } from './lib/seo';
 
 /** Renders the whole app for the URL the caller has put in globalThis.location. */
@@ -21,6 +25,7 @@ export type PlaceView = {
   crumbs: { name: string; href: string }[];
   listTitle: string;
   rows: Row[];
+  facilities?: FacilityView;
 };
 
 const num = (n?: number) => (n == null ? '' : n.toLocaleString('en'));
@@ -42,8 +47,13 @@ export function renderPlace(v: PlaceView) {
           </ol>
         </nav>
       )} />
-      <Wrap className="py-12 max-md:py-8">
-        <section aria-labelledby="list-h">
+      <Wrap className="flex flex-col gap-14 py-12 max-md:gap-10 max-md:py-8">
+        {v.facilities && (
+          <Section id="amenities" title="Schools, health and amenities" status="live" meta="OpenStreetMap and UP WebGIS, 2026" sources={[OSM_SRC, HEALTH_SRC, CENSUS_SRC]} lede={FACILITY_LEDE}>
+            <FacilityStats v={v.facilities} />
+          </Section>
+        )}
+        <section aria-labelledby="list-h" className={v.facilities ? 'border-t border-ed-rule pt-8' : undefined}>
           <h2 id="list-h" className="mb-6 font-serif-ed text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ed-ink max-md:text-[20px]">{v.listTitle}</h2>
           <TableWrap>
             <table className="w-full border-collapse text-[15px]">

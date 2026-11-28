@@ -1,18 +1,5 @@
 {
   "datasets": {
-    "census2020": {
-      "title": "PSA 2020 Census of Population and Housing, via HDX (CC BY)",
-      "page": "https://data.humdata.org/dataset/popn-single-year-age-sex-and-barangay-census-2020",
-      "url": "https://data.humdata.org/dataset/11530271-63a5-4749-8c11-bc5de0bf6a8f/resource/444f71d1-41f3-474e-a93e-df6cfe8ad642/download/2020-census-total-popn_single-age_malefemale_admin4.xlsx",
-      "sha256": "7865dc000fab8308a6f57f9fe087024b99e9df12df7e9ff61c47c4dbf2263a64",
-      "bytes": 48727855,
-      "retrieved": "2026-11-28T11:33:07.985Z",
-      "built": "2026-11-28T11:35:35.281Z",
-      "output": "pop2020/",
-      "barangays": 42041,
-      "files": 1642,
-      "population": 109033245
-    },
     "poverty_sae": {
       "title": "PSA City and Municipal Level Small Area Poverty Estimates, 2018, 2021 and 2023",
       "page": "https://psa.gov.ph/statistics/poverty-sae/stat-tables",
@@ -30,8 +17,8 @@
           "sha256": "303fb0e87bff046acaa21e3ac586f6def6b737b9082eb1f51451a887fd93a026"
         }
       ],
-      "sha256": "808a5b8cfccdb96ef0bd8585238e68c5b7ba98c62eaeeb157597b5ba120faed1",
-      "built": "2026-11-28T11:59:14.876Z",
+      "sha256": "fd7f0c2904245dab440e4e074258c58ee2a9ec473be2a250b3c07a61a1c82be9",
+      "built": "2026-11-28T11:57:17.144Z",
       "output": "poverty/sae.json",
       "areas": 1632,
       "years": [
@@ -47,7 +34,7 @@
       "quarter": "Q1 2026",
       "file": "data/manual/bsp-rppi.json",
       "sha256": "1396185f53e4f413383cce20ae9faefb10af99fca49de9dd8d6ee7ad0e0ecbb3",
-      "built": "2026-11-28T12:27:39.375Z",
+      "built": "2026-11-28T12:26:17.269Z",
       "output": "housing/rppi.json",
       "places": {
         "ncr": 17,
@@ -55,7 +42,45 @@
         "cebu": 13,
         "mindanao": 28
       }
+    },
+    "map": {
+      "built": "2026-11-28T13:15:17.971Z",
+      "output": "map/places.json",
+      "from": [
+        "census2020",
+        "poverty_sae"
+      ],
+      "towns": 1642,
+      "provinces": 88
+    },
+    "osm_facilities": {
+      "title": "Schools and amenities: OpenStreetMap contributors (ODbL), via BetterGov.PH ph-osm-pmtiles (HOT exports). Health facilities: UP WebGIS critical facilities, via BetterGov.PH critical-facilities",
+      "page": "https://huggingface.co/datasets/bettergovph/ph-osm-pmtiles",
+      "archive": "https://huggingface.co/datasets/bettergovph/ph-osm-pmtiles/resolve/main/ph_osm.pmtiles",
+      "built": "2026-11-28T13:46:40.676Z",
+      "output": "map/facilities.json",
+      "tiles": {
+        "checked": 21952,
+        "read": 4503,
+        "empty": 17449,
+        "maxZoom": 15
+      },
+      "totals": {
+        "schools": 49514,
+        "health": 19915,
+        "amenities": 26369,
+        "hospitals": 1768
+      },
+      "unassigned": 324,
+      "objects": 76207,
+      "health": {
+        "page": "https://huggingface.co/datasets/bettergovph/critical-facilities",
+        "file": "data/raw/critical-facilities.json",
+        "sha256": "070ff3d14057099482a20f0a5266da392f7bccd053ddc691de310aea9613a178",
+        "records": 55829,
+        "unassigned": 136
+      }
     }
   },
-  "generated": "2026-11-28T12:27:39.375Z"
+  "generated": "2026-11-28T13:46:40.682Z"
 }

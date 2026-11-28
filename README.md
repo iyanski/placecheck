@@ -47,7 +47,7 @@
 
 ## Overview
 
-Type an address, barangay or coordinates and PlaceCheck builds an area report: flood and landslide hazard at the exact point, regional crime context, barangay population and age structure, transport, amenities and schools nearby, and a labelled noise estimate. Each section says how close its figure gets to the address (the point, the barangay, the city or only the region), and where open data doesn’t exist, the report says so instead of guessing.
+Type an address, barangay or coordinates and PlaceCheck builds an area report: schools, transport and amenities nearby, barangay population and age structure, poverty and home prices for the wider area, flood and landslide hazard at the exact point, a labelled noise estimate and regional crime context. The home page map shades every province and town by schools, amenities, hospitals or population density, and every region by crime (from CrimeWatch). Each section says how close its figure gets to the address (the point, the barangay, the city or only the region), and where open data doesn’t exist, the report says so instead of guessing.
 
 It is a static site with no backend. Hazards, map features, boundaries and crime figures are read straight from their publishers in the browser; the census is converted once and served as static JSON.
 

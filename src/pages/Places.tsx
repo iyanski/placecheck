@@ -2,7 +2,7 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { barangays, censusIndex, chainFor, municities, provinces, regions, type CensusIndex, type DirEntry } from '../lib/directory';
 import { barangayCensus, type BgyCensus, type CensusDoc } from '../lib/census';
-import { populationFor, regionalCrime, placeUrl, type Metric, type PopRow } from '../lib/crimewatch';
+import { populationFor, regionalCrime, placeUrl, regionUrl, type Metric, type PopRow } from '../lib/crimewatch';
 import type { AreaChain } from '../lib/boundaries';
 import type { Loadable } from '../lib/report';
 import { fmt } from '../lib/format';
@@ -13,8 +13,11 @@ import { POVERTY_LEDE, PovertyStats } from '../components/PovertyStats';
 import { PAGE_META, placeMeta, useMeta } from '../lib/seo';
 import { Link } from '../lib/router';
 import { placesUrl, reportUrl } from '../lib/urls';
-import { BOUNDARY_SRC, CENSUS_SRC, CW_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
-import { CrimeStats } from '../components/Report';
+import { BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
+import { facilitiesFor, loadFacilityDocs, type FacDoc, type FacilityLevel } from '../lib/facilities';
+import { FACILITY_LEDE, FacilityStats } from '../components/FacilityStats';
+import { CrimeStats, CrimeWatchLink } from '../components/Report';
+import { SectionTabs } from '../components/SectionTabs';
 import { ArrowLink, Async, Chip, MonoTh, Note, PageHero, Section, Stat, StatGrid, TableWrap, Wrap } from '../components/ui';
 
 function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loadable<T> {
@@ -117,20 +120,34 @@ function PlacePage({ codes }: { codes: string[] }) {
           {area.level !== 'region' && <Chip className="border-ed-rule-strong text-ed-ink-3">{fmt.format(Math.round(area.areaKm2))} km²</Chip>}
         </div>
       </PageHero>
-      <Wrap className="flex flex-col gap-14 py-12 max-md:gap-10 max-md:py-8">
-        {codes.length === 1 && <RegionBody region={area} />}
-        {codes.length === 2 && <ProvinceBody chain={c} />}
-        {codes.length === 3 && <CityBody chain={c as AreaChain} />}
-      </Wrap>
+      <SectionTabs>
+        <Wrap className="flex flex-col gap-14 py-12 max-md:gap-10 max-md:py-8">
+          {codes.length === 1 && <RegionBody region={area} />}
+          {codes.length === 2 && <ProvinceBody chain={c} />}
+          {codes.length === 3 && <CityBody chain={c as AreaChain} />}
+        </Wrap>
+      </SectionTabs>
     </>
   );
 }
 
-function RegionalCrime({ region }: { region: DirEntry }) {
+function RegionalCrime({ region, place }: { region: DirEntry; place?: { name: string; slug: string } }) {
   const crime = useLoad<Metric[]>(() => regionalCrime(region.psgc), [region.psgc]);
   return (
-    <Section id="crime" title="Crime and safety" status="live" meta="Region" sources={[CW_SRC, { label: `CrimeWatch: ${region.name}`, href: 'https://crimewatch.bettergov.ph/regions/' }]}>
+    <Section id="crime" title="Crime and safety" status="live" meta="Region" sources={[CW_SRC, { label: `CrimeWatch: ${region.name}`, href: regionUrl(region.psgc) }]}>
       <Async value={crime} loading="Loading regional crime figures">{(ms) => <CrimeStats metrics={ms} />}</Async>
+      <CrimeWatchLink regionPsgc={region.psgc} regionName={region.name} place={place} />
+    </Section>
+  );
+}
+
+/** Schools, amenities and hospitals. Leads the page: the positives come before poverty and crime. */
+function FacilitiesSection({ level, area, province }: { level: FacilityLevel; area: DirEntry; province?: DirEntry }) {
+  const v = useLoad(() => facilitiesFor(level, area.psgc, area.name, province && { psgc: province.psgc, name: province.name }), [area.psgc]);
+  if (v.state === 'ok' && !v.value) return null;
+  return (
+    <Section id="amenities" title="Schools, health and amenities" status="live" meta="OpenStreetMap and UP WebGIS, 2026" sources={[OSM_SRC, HEALTH_SRC, CENSUS_SRC]} lede={FACILITY_LEDE}>
+      <Async value={v} loading="Loading schools and amenities">{(fv) => <FacilityStats v={fv!} />}</Async>
     </Section>
   );
 }
@@ -139,6 +156,7 @@ function RegionBody({ region }: { region: DirEntry }) {
   const provs = useLoad(() => provinces(region.psgc), [region.psgc]);
   return (
     <>
+      <FacilitiesSection level="region" area={region} />
       <Section id="areas" title="Provinces and districts" status="live" sources={[BOUNDARY_SRC]}>
         <Async value={provs} loading="Loading provinces">
           {(ps) => (
@@ -227,10 +245,11 @@ const num = (v: number | null | undefined, digits = 0) => (v == null ? '–' : d
 function ProvinceBody({ chain }: { chain: Partial<AreaChain> }) {
   const prov = chain.province!, region = chain.region!;
   const list = useLoad(async () => {
-    const [ms, idx] = await Promise.all([municities(prov.psgc), censusIndex().catch((): CensusIndex => ({}))]);
-    return ms.map((m) => ({ m, c: idx[m.psgc] }));
+    const [ms, idx, fac] = await Promise.all([municities(prov.psgc), censusIndex().catch((): CensusIndex => ({})), loadFacilityDocs().then(([f]) => f).catch((): FacDoc | undefined => undefined)]);
+    const at = (psgc: string, k: string) => { const r = fac?.towns[psgc]; return r ? r[fac!.kinds.indexOf(k)] ?? 0 : undefined; };
+    return ms.map((m) => ({ m, c: idx[m.psgc], schools: at(m.psgc, 'schools'), hospitals: at(m.psgc, 'hospitals'), amenities: fac?.towns[m.psgc] ? at(m.psgc, 'health')! + at(m.psgc, 'amenities')! : undefined }));
   }, [prov.psgc]);
-  type Row = { m: DirEntry; c?: CensusIndex[string] };
+  type Row = { m: DirEntry; c?: CensusIndex[string]; schools?: number; hospitals?: number; amenities?: number };
   return (
     <>
       <Async value={list} loading="Loading cities and municipalities">
@@ -247,7 +266,8 @@ function ProvinceBody({ chain }: { chain: Partial<AreaChain> }) {
                   <Stat label="Barangays" value={fmt.format(rows.reduce((s, r) => s + (r.c?.barangays ?? 0), 0))} />
                 </StatGrid>
               </Section>
-              <Section id="areas" title="Cities and municipalities" status="live" sources={[CENSUS_SRC, BOUNDARY_SRC]}>
+              <FacilitiesSection level="province" area={prov} />
+              <Section id="areas" title="Cities and municipalities" status="live" sources={[CENSUS_SRC, BOUNDARY_SRC, OSM_SRC, HEALTH_SRC]}>
                 <SortTable<Row> rows={rows} initial="name" filterLabel="Filter by name" caption={`Cities and municipalities in ${prov.name}`} rowKey={(r) => r.m.psgc}
                   cols={[
                     { key: 'name', label: 'Name', get: (r) => r.m.name, render: (r) => <Link href={placesUrl(region.psgc, prov.psgc, r.m.psgc)} className="text-ed-navy underline underline-offset-2 hover:text-ed-navy-2">{r.m.name}</Link> },
@@ -255,6 +275,9 @@ function ProvinceBody({ chain }: { chain: Partial<AreaChain> }) {
                     { key: 'pop', label: 'Population 2020', right: true, get: (r) => r.c?.total, render: (r) => num(r.c?.total) },
                     { key: 'density', label: 'Per km²', right: true, get: (r) => (r.c && r.m.areaKm2 ? r.c.total / r.m.areaKm2 : null), render: (r) => num(r.c && r.m.areaKm2 ? r.c.total / r.m.areaKm2 : null) },
                     { key: 'age', label: 'Median age', right: true, get: (r) => r.c?.medianAge, render: (r) => num(r.c?.medianAge, 1) },
+                    { key: 'schools', label: 'Schools', right: true, get: (r) => r.schools, render: (r) => num(r.schools) },
+                    { key: 'amenities', label: 'Amenities', right: true, get: (r) => r.amenities, render: (r) => num(r.amenities) },
+                    { key: 'hospitals', label: 'Hospitals', right: true, get: (r) => r.hospitals, render: (r) => num(r.hospitals) },
                     { key: 'bgy', label: 'Barangays', right: true, get: (r) => r.c?.barangays, render: (r) => num(r.c?.barangays) },
                   ]} />
               </Section>
@@ -305,6 +328,8 @@ function CityBody({ chain }: { chain: AreaChain }) {
                 )}
                 {!doc && <Note>No 2020 census file for this place yet.</Note>}
               </Section>
+
+              <FacilitiesSection level="municity" area={city} province={chain.province} />
 
               <Section id="affluence" title="Affluence" status={poverty ? 'live' : 'gap'} meta={poverty ? `PSA small area estimates, ${poverty.series.map((s) => s.year).join(', ')}` : undefined} sources={[SAE_SRC]} lede={POVERTY_LEDE}>
                 {poverty ? <PovertyStats p={poverty} place={city.name} /> : <Note>PSA has published no small area poverty estimate for {city.name}.</Note>}

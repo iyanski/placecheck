@@ -7,3 +7,4 @@ export const BOUNDARY_SRC = { label: 'PSGC boundaries: NAMRIA and PSA via OCHA, 
 export const CENSUS_SRC = { label: 'PSA 2020 Census of Population and Housing, via HDX (CC BY)', href: 'https://data.humdata.org/dataset/popn-single-year-age-sex-and-barangay-census-2020' };
 export const SAE_SRC = { label: 'PSA City and Municipal Small Area Poverty Estimates, 2018 to 2023', href: 'https://psa.gov.ph/statistics/poverty-sae/stat-tables' };
 export const RPPI_SRC = { label: 'BSP Residential Property Price Index, Q1 2026', href: 'https://www.bsp.gov.ph/Media_And_Research/RPPI/RPPI-Report-2026-Q1.pdf' };
+export const HEALTH_SRC = { label: 'UP WebGIS critical facilities (hospitals, rural health units, barangay health stations), via BetterGov critical-facilities', href: 'https://huggingface.co/datasets/bettergovph/critical-facilities' };

@@ -33,7 +33,7 @@ export default function App() {
   }
 
   return (
-    <Shell path={isHome || path !== '/' ? path : '/report/'} search={isHome ? null : <HeaderSearch key={path} />}>
+    <Shell path={isHome || path !== '/' ? path : '/report/'} search={<HeaderSearch key={path} />}>
       {page}
     </Shell>
   );

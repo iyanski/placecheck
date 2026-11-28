@@ -16,12 +16,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createServer, loadEnv } from 'vite';
+import { hierarchy } from './lib/hierarchy.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const DIST = join(ROOT, 'dist');
 const RAW = join(ROOT, 'data/raw');
 const POP = join(ROOT, 'public/data/pop2020');
-const BOUNDARY_BASE = 'https://raw.githubusercontent.com/faeldon/philippines-json-maps/master/latest/topojson';
 
 if (!existsSync(join(DIST, 'index.html'))) { console.error('build-seo: dist/index.html not found; run vite build first'); process.exit(1); }
 
@@ -33,51 +33,7 @@ const today = new Date().toISOString().slice(0, 10);
 
 // ---- data ---------------------------------------------------------------------------------------
 
-const pad = (c) => String(c).padStart(10, '0');
-const KIND = { Reg: 'Region', Prov: 'Province', Dist: 'District', City: 'City', Mun: 'Municipality', SubMun: 'Sub-municipality' };
 const byName = (a, b) => a.name.localeCompare(b.name, 'en');
-
-async function topoProps(path) {
-  const res = await fetch(`${BOUNDARY_BASE}/${path}`);
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${path}`);
-  const topo = await res.json();
-  return Object.values(topo.objects)[0].geometries.map((g) => g.properties);
-}
-
-async function pool(items, n, fn) {
-  const out = new Array(items.length);
-  let i = 0;
-  await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }));
-  return out;
-}
-
-/** Region -> province/district -> city/municipality names and codes. */
-async function hierarchy() {
-  const cache = join(RAW, 'places-hierarchy.json');
-  try {
-    const regions = (await topoProps('country/lowres/country.topo.0.001.json'))
-      .map((p) => ({ psgc: pad(p.adm1_psgc), name: String(p.adm1_en), kind: 'Region' })).sort(byName);
-    await pool(regions, 6, async (r) => {
-      r.children = (await topoProps(`regions/medres/provdists-region-${Number(r.psgc)}.topo.0.01.json`))
-        .map((p) => ({ psgc: pad(p.adm2_psgc), name: String(p.adm2_en), kind: KIND[p.geo_level] ?? String(p.geo_level ?? '') })).sort(byName);
-    });
-    await pool(regions.flatMap((r) => r.children), 8, async (p) => {
-      p.children = (await topoProps(`provdists/medres/municities-provdist-${Number(p.psgc)}.topo.0.01.json`))
-        .map((m) => ({ psgc: pad(m.adm3_psgc), name: String(m.adm3_en), kind: KIND[m.geo_level] ?? String(m.geo_level ?? '') })).sort(byName);
-    });
-    mkdirSync(RAW, { recursive: true });
-    writeFileSync(cache, JSON.stringify({ retrieved: new Date().toISOString(), regions }));
-    return regions;
-  } catch (e) {
-    if (existsSync(cache)) {
-      const c = JSON.parse(readFileSync(cache, 'utf8'));
-      console.warn(`build-seo: place names unavailable (${e.message}); using the copy from ${c.retrieved}`);
-      return c.regions;
-    }
-    console.warn(`build-seo: place names unavailable (${e.message}) and nothing cached; directory pages are not prerendered`);
-    return [];
-  }
-}
 
 const readJson = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null);
 const census = readJson(join(POP, 'index.json')) ?? {};
@@ -174,7 +130,12 @@ try {
   }] }, app('/data/'));
 
   // Directory.
-  const regions = await hierarchy();
+  const regions = await hierarchy(RAW, 'build-seo');
+  const readMap = (f) => { try { return JSON.parse(readFileSync(join(ROOT, 'public/data/map', f), 'utf8')); } catch { return null; } };
+  const facDoc = readMap('facilities.json'), popDoc = readMap('places.json');
+  if (!facDoc || !popDoc) console.warn('build-seo: no map/facilities.json or map/places.json; place pages go without schools and amenities');
+  const facOf = (level, psgc, name, prov) => (facDoc && popDoc ? R.facilityView(facDoc, popDoc, level, psgc, name, prov) : undefined);
+  if (!regions.length) console.warn('build-seo: directory pages are not prerendered');
   const P = '/places/';
   const placesCrumb = { name: 'Places', href: P };
   const totalOf = (m) => census[m.psgc]?.total;
@@ -196,6 +157,7 @@ try {
     ] }, R.renderPlace({
       path: rPath, title: r.name, crumbs: [placesCrumb],
       lede: `${r.name} has ${r.children.length} provinces and districts and ${fmt(rMunis.length)} cities and municipalities${rPop ? `, home to ${fmt(rPop)} people in the 2020 census` : ''}.`,
+      facilities: facOf('region', r.psgc, r.name),
       listTitle: 'Provinces and districts', rows: r.children.map((p) => ({ name: p.name, kind: p.kind, href: `${rPath}${p.psgc}/`, population: sum(p.children.map(totalOf)) || undefined })),
     }));
 
@@ -209,6 +171,7 @@ try {
       ] }, R.renderPlace({
         path: pPath, title: p.name, crumbs: [placesCrumb, { name: r.name, href: rPath }],
         lede: `${p.name}, ${r.name}: ${p.children.length} cities and municipalities${pPop ? ` with ${fmt(pPop)} people in the 2020 census` : ''}.`,
+        facilities: facOf('province', p.psgc, p.name),
         listTitle: 'Cities and municipalities',
         rows: p.children.map((c) => ({ name: c.name, kind: c.kind, href: `${pPath}${c.psgc}/`, population: totalOf(c), barangays: census[c.psgc]?.barangays })),
       }));
@@ -225,7 +188,8 @@ try {
             ...(doc && { additionalProperty: { '@type': 'PropertyValue', name: 'Population (2020 census)', value: doc.totals.total } }) },
         ] }, R.renderPlace({
           path: cPath, title: c.name, crumbs: [placesCrumb, { name: r.name, href: rPath }, { name: p.name, href: pPath }],
-          lede: `${c.kind ? `${c.kind} in ` : ''}${p.name}, ${r.name}.${facts} Open the page for an area report on any barangay: flood and landslide hazard, transport, schools and amenities.`,
+          lede: `${c.kind ? `${c.kind} in ` : ''}${p.name}, ${r.name}.${facts} Open the page for an area report on any barangay: schools, transport and amenities nearby, and flood and landslide hazard.`,
+          facilities: facOf('municity', c.psgc, c.name, { psgc: p.psgc, name: p.name }),
           listTitle: 'Barangays', rows: bgys.map((b) => ({ name: b.name, population: b.total })),
         }));
       }
@@ -261,7 +225,7 @@ writeFileSync(join(DIST, 'robots.txt'), [
 
 writeFileSync(join(DIST, 'llms.txt'), `# PlaceCheck
 
-> Area reports for any address in the Philippines, from open data: flood, landslide and storm surge hazard (Project NOAH), barangay population from the 2020 census (PSA), regional crime context (PNP via CrimeWatch), and nearby transport, schools and amenities (OpenStreetMap). Every figure names its source and the level it is published at.
+> Area reports for any address in the Philippines, from open data: nearby schools, transport and amenities (OpenStreetMap), barangay population from the 2020 census and city poverty estimates (PSA), home prices (BSP), flood, landslide and storm surge hazard (Project NOAH), and regional crime context (PNP via CrimeWatch). Every figure names its source and the level it is published at.
 
 PlaceCheck is an independent, open-source civic-tech project. It is not a government website. Figures describe areas, not people. Crime data is only published down to the region, so PlaceCheck does not estimate it for smaller areas.
 

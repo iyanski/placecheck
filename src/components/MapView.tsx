@@ -10,7 +10,7 @@ import type { LngLat } from '../lib/geo';
 import type { Poi } from '../lib/osm';
 import { POI_COLORS as COLORS } from './mapStyle';
 
-// GUESS: OSM's public raster tiles are fine for a prototype under their usage policy; switch to
+// GUESS: OSM's public raster tiles are fine at low traffic under their usage policy; switch to
 // BetterGov's ph-osm-pmtiles (vector) or a hosted tile service before launch.
 const STYLE: maplibregl.StyleSpecification = {
   version: 8,
