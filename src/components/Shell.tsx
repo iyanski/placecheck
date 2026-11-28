@@ -123,6 +123,7 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
             <FooterCol title="About" links={[
               { href: '/about/', label: 'About PlaceCheck' }, { href: '/privacy/', label: 'Privacy' }, { href: '/accessibility/', label: 'Accessibility' },
               { href: '/about/#corrections', label: 'Report an error' },
+              { href: 'https://github.com/iyanski/placecheck', label: 'GitHub', external: true },
               { href: 'https://crimewatch.bettergov.ph/', label: 'CrimeWatch', external: true },
               { href: 'https://about.bettergov.ph/volunteer/', label: 'Volunteer', external: true },
             ]} />

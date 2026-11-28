@@ -199,7 +199,7 @@ src/
 | Setting | Where | Notes |
 |---|---|---|
 | `VITE_MAP_API_KEY` | `.env` (gitignored) | Optional Google Maps Platform browser key. Needs the Maps JavaScript API and Places API (New). |
-| `SITE_URL` | `.env` or build env | Public origin, e.g. `https://placecheck.example`. Needed for canonical links, `og:url`, absolute share images and `sitemap.xml`. |
+| `SITE_URL` | `.env` or build env | Public origin, default `https://placecheck.bettergov.ph`. Used for canonical links, `og:url`, absolute share images and `sitemap.xml`. |
 | SPA fallback | Host config | Fixed pages and the whole directory are prerendered, so only report links (`/?lat=…`) rely on it. Serve `index.html` for `/` with any query string, and `404.html` for unknown paths. |
 | Base path | `vite.config.ts` | `base: '/'`; the site expects to be served from a domain root. |
 
