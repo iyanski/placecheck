@@ -1,0 +1,41 @@
+// Assembles an area report. Each part loads independently so the page fills in progressively
+// and one slow or failing source never blocks the rest.
+import { locate, type AreaChain } from './boundaries';
+import { hazardsAt, type HazardResult } from './hazards';
+import { poisAround, type Poi } from './osm';
+import { regionalCrime, populationFor, type Metric, type PopRow } from './crimewatch';
+import type { LngLat } from './geo';
+import { barangayCensus, type BgyCensus } from './census';
+
+export type Loadable<T> = { state: 'loading' } | { state: 'ok'; value: T } | { state: 'error'; error: string };
+
+export type ReportParts = {
+  areas: Loadable<AreaChain | null>;
+  hazards: Loadable<HazardResult[]>;
+  pois: Loadable<Poi[]>;
+  crime: Loadable<Metric[]>;
+  population: Loadable<PopRow | undefined>;
+  census: Loadable<BgyCensus | undefined>;
+};
+
+export const emptyReport = (): ReportParts => ({
+  areas: { state: 'loading' }, hazards: { state: 'loading' }, pois: { state: 'loading' },
+  crime: { state: 'loading' }, population: { state: 'loading' }, census: { state: 'loading' },
+});
+
+const settle = <T>(p: Promise<T>, set: (l: Loadable<T>) => void) =>
+  p.then((value) => set({ state: 'ok', value }), (e: unknown) => set({ state: 'error', error: e instanceof Error ? e.message : String(e) }));
+
+export function loadReport(p: LngLat, onUpdate: (patch: Partial<ReportParts>) => void): void {
+  settle(hazardsAt(p), (hazards) => onUpdate({ hazards }));
+  settle(poisAround(p), (pois) => onUpdate({ pois }));
+  const areas = locate(p);
+  settle(areas, (a) => onUpdate({ areas: a }));
+  const chain = areas.then((c) => {
+    if (!c) throw new Error('This point is outside Philippine boundaries');
+    return c;
+  });
+  settle(chain.then((c) => regionalCrime(c.region.psgc)), (crime) => onUpdate({ crime }));
+  settle(chain.then((c) => populationFor(c)), (population) => onUpdate({ population }));
+  settle(chain.then((c) => barangayCensus(c)), (census) => onUpdate({ census }));
+}

@@ -1,0 +1,257 @@
+// Static content pages: Methodology, Data sources, Open data, About, Privacy, Accessibility.
+import { useEffect, type ComponentType, type ReactNode } from 'react';
+import { Link } from '../lib/router';
+import { DATA_BASE } from '../lib/census';
+import { CW } from '../lib/crimewatch';
+import { googleEnabled } from '../lib/google';
+import { ArrowLink, MonoTh, PageHero, StatusChip, TableWrap, Wrap, type Status } from '../components/ui';
+
+function Page({ title, lede, toc, children }: { title: string; lede: ReactNode; toc: [string, string][]; children: ReactNode }) {
+  useEffect(() => { document.title = `${title} · PlaceCheck`; }, [title]);
+  return (
+    <>
+      <PageHero narrow title={title} lede={lede} />
+      <Wrap narrow className="py-12 max-md:py-8">
+        <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_16rem] xl:grid-cols-[minmax(0,1fr)_18rem]">
+          <nav aria-label="On this page" className="font-sans-ed text-[14px] lg:order-2">
+            <div className="border-y border-ed-rule py-4 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:border-b-0 lg:border-t-2 lg:border-t-ed-ink lg:pt-4">
+              <p className="m-0 mb-2 font-mono-ed text-[11px] uppercase tracking-[0.14em] text-ed-ink-2">On this page</p>
+              <ol className="m-0 grid list-decimal grid-cols-2 gap-x-8 gap-y-1.5 pl-7 leading-snug marker:text-ed-ink-3 max-md:grid-cols-1 lg:grid-cols-1">
+                {toc.map(([id, label]) => <li key={id}><a href={`#${id}`} className="text-ed-navy underline-offset-2 hover:underline">{label}</a></li>)}
+              </ol>
+            </div>
+          </nav>
+          <article className="flex min-w-0 max-w-measure flex-col gap-10 lg:order-1">{children}</article>
+        </div>
+      </Wrap>
+    </>
+  );
+}
+
+function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-6">
+      <h2 id={`${id}-h`} className="mb-3 font-serif-ed text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ed-ink max-md:text-[20px]">{title}</h2>
+      <div className="flex flex-col gap-3 text-[17px] leading-relaxed text-ed-ink-2 [&_a]:text-ed-navy [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-ed-navy-2 [&_li]:ml-5 [&_ul]:list-disc [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-1.5 [&_strong]:font-semibold [&_strong]:text-ed-ink [&_code]:font-mono-ed [&_code]:text-[13px] [&_code]:break-all">{children}</div>
+    </section>
+  );
+}
+
+const Ext = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>;
+
+// ---- Methodology ---------------------------------------------------------------------
+
+function Methodology() {
+  return (
+    <Page title="Methodology" lede="How PlaceCheck turns an address into an area report, what each figure means, and where it falls short."
+      toc={[['principles', 'Principles'], ['locating', 'Finding the place'], ['tags', 'How close a figure gets'], ['figures', 'Each section'], ['matching', 'Joining datasets'], ['limits', 'Known limitations'], ['updates', 'Updates']]}>
+      <Part id="principles" title="Principles">
+        <ul>
+          <li>Every figure names its publisher and links to it.</li>
+          <li>A figure is shown at the level it is published. A regional crime rate is labelled as regional, never presented as your street’s.</li>
+          <li>Modelled figures are tagged <strong>Estimate</strong>. Missing data is shown as missing, not filled in.</li>
+          <li>Reports describe areas, not the people who live in them.</li>
+        </ul>
+      </Part>
+      <Part id="locating" title="Finding the place">
+        <p>Your search is turned into coordinates by Google Places or, without it, OpenStreetMap’s Nominatim. A pasted <code>latitude, longitude</code> skips this step. The report header says when the geocoder could only place the address at street or area level.</p>
+        <p>The point is then placed inside the official PSGC hierarchy (region, province, city or municipality, barangay) using boundary files for the 3rd quarter 2026 PSGC. Simplified coastlines can miss shoreline points, so a point within 3 km of a boundary is snapped to it and marked <strong>Boundary match approximate</strong>.</p>
+      </Part>
+      <Part id="tags" title="How close a figure gets">
+        <TableWrap>
+          <table className="w-full border-collapse text-[14px]">
+            <thead className="border-b border-ed-ink"><tr><MonoTh>Tag</MonoTh><MonoTh>Meaning</MonoTh></tr></thead>
+            <tbody>
+              {([
+                ['live', 'From an open dataset, for this exact point or area.'],
+                ['context', 'Only published for a larger area, such as the region. Shown for context.'],
+                ['estimate', 'Modelled by PlaceCheck from proxy data. Not a measurement.'],
+                ['gap', 'No open source is wired in yet.'],
+              ] as [Status, string][]).map(([s, m]) => (
+                <tr key={s} className="border-b border-ed-rule"><td className="py-2.5 pr-4 align-top"><StatusChip status={s} /></td><td className="py-2.5">{m}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+      </Part>
+      <Part id="figures" title="Each section">
+        <p><strong>Environment.</strong> Project NOAH hazard polygons for flood (5, 25 and 100-year rain return periods), landslide, debris flow and storm surge (advisory levels 1 to 4) are tested against the exact point. “None mapped” means no NOAH polygon covers the point, not that it is safe.</p>
+        <p><strong>Crime.</strong> CrimeWatch’s regional indicators: index crime rate, murder rate, peace and order crime rate, clearance efficiency and the share who feel safe, each with the national figure. The PNP publishes no open crime data below the region.</p>
+        <p><strong>People.</strong> The 2020 census by barangay and single year of age. Median age is interpolated from single-year counts. City totals add up their barangays; 2024 city population comes from CrimeWatch’s PSA-based table.</p>
+        <p><strong>Transport, amenities and schools.</strong> OpenStreetMap features within 1 km, measured in a straight line. Schools count campuses (amenity tags), not individual buildings. OpenStreetMap is detailed in large cities and patchy elsewhere.</p>
+        <p><strong>Noise.</strong> A score from distance to motorways, trunk and primary roads (up to 300 m), rail stations, airports (up to 5 km) and clusters of three or more bars or karaoke venues. It ranks places roughly; it does not predict decibels.</p>
+        <p><strong>Affluence and housing.</strong> Poverty incidence from PSA small area estimates is being added. There is no open local housing price or rent series.</p>
+      </Part>
+      <Part id="matching" title="Joining datasets">
+        <p>Boundaries, census and directory pages share 10-digit PSGC codes. The 2020 census predates the 2026 codes, so Negros Occidental, Negros Oriental and Siquijor are moved to the Negros Island Region (18) and Sulu to Zamboanga Peninsula (09). Manila’s barangays sit under sub-municipalities in the census and are rolled up to the city.</p>
+        <p>CrimeWatch’s population table has no PSGC codes, so it is joined on normalised names within the region, with the province breaking ties. Where that table repeats identical figures for same-named places, PlaceCheck flags the figure as suspect instead of showing it.</p>
+      </Part>
+      <Part id="limits" title="Known limitations">
+        <ul>
+          <li>Barangay boundaries are simplified; points near a border can land in the neighbouring barangay.</li>
+          <li>Census figures are from May 2020.</li>
+          <li>Nearby-place lists depend on volunteer mapping.</li>
+          <li>Dense city reports download several megabytes of map tiles.</li>
+        </ul>
+      </Part>
+      <Part id="updates" title="Updates">
+        <p>Boundaries, hazards, OpenStreetMap and crime figures are read live from their publishers, so they update when the source does. Census and poverty files are converted by PlaceCheck and republished on the <Link href="/data/">open data</Link> page.</p>
+      </Part>
+    </Page>
+  );
+}
+
+// ---- Data sources ------------------------------------------------------------------------
+
+const SOURCES: { name: string; href: string; publisher: string; used: string; level: string; licence: string; vintage: string }[] = [
+  { name: 'Project NOAH hazard maps', href: 'https://huggingface.co/datasets/bettergovph/project-noah-hazard-maps', publisher: 'UP NOAH Center, mirrored by BetterGov.PH', used: 'Flood, landslide, debris flow, storm surge', level: 'Point', licence: 'ODbL', vintage: 'NOAH hazard maps, current release' },
+  { name: 'OpenStreetMap (HOT exports)', href: 'https://huggingface.co/datasets/bettergovph/ph-osm-pmtiles', publisher: 'OpenStreetMap contributors, tiled by BetterGov.PH', used: 'Transport, amenities, schools, noise inputs', level: 'Point, 1 km', licence: 'ODbL', vintage: 'Periodic export' },
+  { name: 'PSGC boundaries', href: 'https://github.com/faeldon/philippines-json-maps', publisher: 'NAMRIA and PSA via OCHA; faeldon/philippines-json-maps', used: 'Locating the place, directory, areas', level: 'Region to barangay', licence: 'CC BY-IGO', vintage: 'PSGC 3Q 2026' },
+  { name: '2020 Census of Population and Housing', href: 'https://data.humdata.org/dataset/popn-single-year-age-sex-and-barangay-census-2020', publisher: 'Philippine Statistics Authority, via HDX', used: 'Barangay and city population, age, sex', level: 'Barangay', licence: 'CC BY', vintage: 'May 2020' },
+  { name: 'CrimeWatch open data', href: `${CW}/data/`, publisher: 'BetterGov.PH, from PNP, PSA and SWS', used: 'Regional crime indicators, 2024 city population', level: 'Region; city for population', licence: 'CC BY 4.0', vintage: 'Latest published year' },
+  { name: 'Small Area Poverty Estimates', href: 'https://psa.gov.ph/statistics/poverty-sae/stat-tables', publisher: 'Philippine Statistics Authority', used: 'Affluence (coming)', level: 'City/municipality', licence: 'PSA terms', vintage: '2018 and 2021' },
+];
+
+function Sources() {
+  return (
+    <Page title="Data sources" lede="Every dataset PlaceCheck reads, who publishes it, and the level it is published at."
+      toc={[['list', 'Sources'], ['search', 'Address search and maps']]}>
+      <Part id="list" title="Figures on this site come from these sources">
+        <TableWrap>
+          <table className="w-full min-w-[640px] border-collapse text-[14px]">
+            <thead className="border-b border-ed-ink"><tr><MonoTh>Source</MonoTh><MonoTh>Used for</MonoTh><MonoTh>Level</MonoTh><MonoTh>Licence</MonoTh><MonoTh>Vintage</MonoTh></tr></thead>
+            <tbody>
+              {SOURCES.map((s) => (
+                <tr key={s.name} className="border-b border-ed-rule align-top">
+                  <td className="py-2.5 pr-4"><Ext href={s.href}>{s.name}</Ext><span className="block text-[12px] text-ed-ink-3">{s.publisher}</span></td>
+                  <td className="py-2.5 pr-4">{s.used}</td><td className="py-2.5 pr-4">{s.level}</td><td className="py-2.5 pr-4">{s.licence}</td><td className="py-2.5">{s.vintage}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+      </Part>
+      <Part id="search" title="Address search and maps">
+        <p>{googleEnabled ? 'Address suggestions and the report map are provided by Google Maps. ' : ''}Without Google, searches use <Ext href="https://nominatim.org/">Nominatim</Ext> and the map uses <Ext href="https://www.openstreetmap.org/copyright">OpenStreetMap</Ext> tiles.</p>
+      </Part>
+    </Page>
+  );
+}
+
+// ---- Open data ------------------------------------------------------------------------------
+
+function OpenData() {
+  const base = `${location.origin}${DATA_BASE}`;
+  return (
+    <Page title="Open data" lede="The datasets PlaceCheck converts and hosts, as static JSON you can download or fetch directly."
+      toc={[['downloads', 'Downloads'], ['api', 'Static JSON paths'], ['licence', 'Licence and credit']]}>
+      <Part id="downloads" title="Downloads">
+        <ul>
+          <li><a href={`${DATA_BASE}/pop2020/index.json`} download>Census 2020, city and municipal totals</a> (one file, about 130 KB): population, median age and barangay count for 1,642 cities and municipalities.</li>
+          <li>Census 2020 by barangay: one file per city or municipality, about 9 MB in all. Open a city in the <Link href="/places/">Places directory</Link> or fetch it by PSGC code, below.</li>
+          <li>Poverty incidence (PSA small area estimates): coming.</li>
+        </ul>
+      </Part>
+      <Part id="api" title="Static JSON paths">
+        <p>No key, no rate limit, served as plain files. Codes are 10-digit PSGC (3Q 2026).</p>
+        <TableWrap>
+          <table className="w-full min-w-[560px] border-collapse text-[13px]">
+            <thead className="border-b border-ed-ink"><tr><MonoTh>Path</MonoTh><MonoTh>Contents</MonoTh></tr></thead>
+            <tbody>
+              <tr className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code>{base}/pop2020/index.json</code></td><td className="py-2.5">{'{ psgc: { name, total, medianAge, barangays } }'}</td></tr>
+              <tr className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code>{base}/pop2020/{'{municityPsgc}'}.json</code></td><td className="py-2.5">City totals and every barangay: total, male, female, ages 0–14, 15–64, 65+, median age. Example: <a href={`${DATA_BASE}/pop2020/0731100000.json`}>Lapu-Lapu</a>.</td></tr>
+            </tbody>
+          </table>
+        </TableWrap>
+      </Part>
+      <Part id="licence" title="Licence and credit">
+        <p>Census files are derived from the PSA 2020 Census of Population and Housing as published on HDX under CC BY. Credit the PSA as the source and PlaceCheck for the conversion. Codes were updated to the 2026 PSGC as described in the <Link href="/methodology/">methodology</Link>.</p>
+      </Part>
+    </Page>
+  );
+}
+
+// ---- About, Privacy, Accessibility -----------------------------------------------------------
+
+function About() {
+  return (
+    <Page title="About PlaceCheck" lede="An independent, open civic-tech project that answers one question: what is it like to live here?"
+      toc={[['why', 'Why this exists'], ['independence', 'Independence'], ['rules', 'Editorial rules'], ['corrections', 'Report an error']]}>
+      <Part id="why" title="Why this exists">
+        <p>Choosing where to live, rent or build in the Philippines means piecing together hazard maps, census tables and word of mouth. PlaceCheck puts the open data for one address on one page and says plainly where data runs out.</p>
+      </Part>
+      <Part id="independence" title="Independence">
+        <p>PlaceCheck is not a government website and has no affiliation with the PSA, PNP, NOAH or any agency.</p>
+      </Part>
+      <Part id="rules" title="Editorial rules">
+        <ul>
+          <li>No rankings of “best” or “worst” places, and no safety scores.</li>
+          <li>No data about individuals.</li>
+          <li>Every number links to its source; estimates are labelled.</li>
+        </ul>
+      </Part>
+      <Part id="corrections" title="Report an error">
+        <p>If a figure is wrong, or a place is in the wrong barangay, tell us the address or PSGC code, what you expected and your source. Corrections to upstream data go to the publisher; we fix our own processing.</p>
+      </Part>
+    </Page>
+  );
+}
+
+function Privacy() {
+  return (
+    <Page title="Privacy" lede="PlaceCheck has no accounts, cookies or analytics. Here is what leaves your browser when you use it."
+      toc={[['search', 'What you type'], ['data', 'Loading a report'], ['links', 'Links you share']]}>
+      <Part id="search" title="What you type">
+        <p>Address searches are sent to {googleEnabled ? <><strong>Google Maps</strong> (as you type, for suggestions), or to </> : null}<strong>Nominatim</strong>, the OpenStreetMap geocoder, to find coordinates. Their privacy policies apply: <Ext href="https://policies.google.com/privacy">Google</Ext>, <Ext href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap Foundation</Ext>.</p>
+      </Part>
+      <Part id="data" title="Loading a report">
+        <p>Your browser fetches map tiles and data files directly from their hosts: Hugging Face (hazards, OpenStreetMap), GitHub (boundaries), CrimeWatch, BetterGov.PH (footer logo), {googleEnabled ? 'Google Maps' : 'OpenStreetMap tile servers'} and this site. Each host sees your IP address and the area being loaded, as with any website.</p>
+      </Part>
+      <Part id="links" title="Links you share">
+        <p>A report’s address and coordinates are in its URL so it can be bookmarked and shared. Anyone you send the link to sees that address.</p>
+      </Part>
+    </Page>
+  );
+}
+
+function Accessibility() {
+  return (
+    <Page title="Accessibility" lede="PlaceCheck aims to meet WCAG 2.2 level AA."
+      toc={[['what', 'What we do'], ['known', 'Known issues'], ['contact', 'Tell us']]}>
+      <Part id="what" title="What we do">
+        <ul>
+          <li>Pages work with a keyboard, including address suggestions (arrow keys, Enter, Escape) and sortable tables.</li>
+          <li>Hazard levels use words as well as colour.</li>
+          <li>Everything on the report map is also listed in text in the report.</li>
+          <li>Layouts reflow to phone width without sideways scrolling; wide tables scroll on their own.</li>
+        </ul>
+      </Part>
+      <Part id="known" title="Known issues">
+        <ul>
+          <li>The map itself is not screen-reader accessible; use the lists below it.</li>
+          <li>Filipino translations are not available yet.</li>
+        </ul>
+      </Part>
+      <Part id="contact" title="Tell us">
+        <p>If something blocks you, <Link href="/about/#corrections">report it</Link> with the page and what you were trying to do.</p>
+      </Part>
+    </Page>
+  );
+}
+
+export function NotFound() {
+  return (
+    <PageHero title="Page not found" lede="That address isn’t part of PlaceCheck.">
+      <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[15px]"><ArrowLink href="/">Go to the home page</ArrowLink><ArrowLink href="/places/">Browse places</ArrowLink></p>
+    </PageHero>
+  );
+}
+
+export const TEXT_PAGES: Record<string, ComponentType> = {
+  '/methodology/': Methodology,
+  '/sources/': Sources,
+  '/data/': OpenData,
+  '/about/': About,
+  '/privacy/': Privacy,
+  '/accessibility/': Accessibility,
+};

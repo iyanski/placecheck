@@ -1,0 +1,333 @@
+// Places directory: /places/ -> region -> province or NCR district -> city/municipality page.
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { barangays, censusIndex, chainFor, municities, provinces, regions, type CensusIndex, type DirEntry } from '../lib/directory';
+import { barangayCensus, type BgyCensus, type CensusDoc } from '../lib/census';
+import { populationFor, regionalCrime, placeUrl, type Metric, type PopRow } from '../lib/crimewatch';
+import type { AreaChain } from '../lib/boundaries';
+import type { Loadable } from '../lib/report';
+import { fmt } from '../lib/format';
+import { Link } from '../lib/router';
+import { placesUrl, reportUrl } from '../lib/urls';
+import { BOUNDARY_SRC, CENSUS_SRC, CW_SRC, SAE_SRC } from '../lib/sources';
+import { CrimeStats } from '../components/Report';
+import { ArrowLink, Async, Chip, MonoTh, Note, PageHero, Section, Stat, StatGrid, TableWrap, Wrap } from '../components/ui';
+
+function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loadable<T> {
+  const [v, setV] = useState<Loadable<T>>({ state: 'loading' });
+  useEffect(() => {
+    let live = true;
+    setV({ state: 'loading' });
+    load().then((value) => live && setV({ state: 'ok', value }), (e: unknown) => live && setV({ state: 'error', error: e instanceof Error ? e.message : String(e) }));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return v;
+}
+
+const KIND: Record<string, string> = { Reg: 'Region', Prov: 'Province', Dist: 'District', City: 'City', Mun: 'Municipality', SubMun: 'Sub-municipality', Bgy: 'Barangay' };
+const kindOf = (a: DirEntry) => KIND[a.kind] ?? a.kind;
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+
+export function PlacesRoute({ path }: { path: string }) {
+  const codes = path.split('/').filter(Boolean).slice(1);
+  if (codes.some((c) => !/^\d{10}$/.test(c)) || codes.length > 3) return <NotFoundPlace />;
+  if (codes.length === 0) return <Directory />;
+  return <PlacePage key={codes.join('/')} codes={codes} />;
+}
+
+function NotFoundPlace() {
+  return (
+    <PageHero title="Place not found" lede="Directory addresses use 10-digit PSGC codes, like /places/0700000000/.">
+      <p className="mt-6"><ArrowLink href="/places/">Browse all places</ArrowLink></p>
+    </PageHero>
+  );
+}
+
+function Crumbs({ chain, upto }: { chain: Partial<AreaChain>; upto: number }) {
+  const items = [
+    { name: 'Places', href: '/places/' },
+    chain.region && { name: chain.region.name, href: placesUrl(chain.region.psgc) },
+    chain.province && { name: chain.province.name, href: placesUrl(chain.region?.psgc, chain.province.psgc) },
+  ].filter((x): x is { name: string; href: string } => Boolean(x)).slice(0, upto);
+  return (
+    <nav aria-label="Breadcrumb" className="mb-4 font-sans-ed text-[13px] text-ed-ink-3">
+      <ol className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0">
+        {items.map((x, i) => (
+          <li key={x.href} className="inline-flex items-center gap-2">
+            {i > 0 && <span aria-hidden="true" className="text-ed-rule-strong">/</span>}
+            <Link href={x.href} className="text-ed-ink-3 no-underline hover:text-ed-navy hover:underline">{x.name}</Link>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+// ---- /places/ ------------------------------------------------------------------------
+
+function Directory() {
+  const regs = useLoad(regions, []);
+  useEffect(() => { document.title = 'Places · PlaceCheck'; }, []);
+  return (
+    <>
+      <PageHero title="Places directory" lede="All 18 regions, 1,642 cities and municipalities and 42,041 barangays, by PSGC code. Pick a barangay to open its area report." />
+      <Wrap className="py-12 max-md:py-8">
+        <Section id="regions" title="Browse by region" status="live" meta="PSGC 3Q 2026" sources={[BOUNDARY_SRC]}>
+          <Async value={regs} loading="Loading regions">
+            {(rs) => (
+              <ul className="m-0 grid list-none grid-cols-3 gap-x-8 p-0 max-lg:grid-cols-2 max-[620px]:grid-cols-1">
+                {rs.map((r) => (
+                  <li key={r.psgc} className="border-b border-ed-rule">
+                    <Link href={placesUrl(r.psgc)} className="flex items-baseline justify-between gap-3 py-2.5 text-[15px] text-ed-ink no-underline hover:text-ed-navy">
+                      {r.name}<span className="font-mono-ed text-[11px] tracking-[0.1em] text-ed-ink-3">{r.psgc}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Async>
+        </Section>
+      </Wrap>
+    </>
+  );
+}
+
+// ---- Region, province, city ------------------------------------------------------------
+
+function PlacePage({ codes }: { codes: string[] }) {
+  const chain = useLoad(() => chainFor(codes), [codes.join('/')]);
+  const here = chain.state === 'ok' ? (chain.value.municity ?? chain.value.province ?? chain.value.region) : undefined;
+  useEffect(() => { if (here) document.title = `${here.name} · PlaceCheck`; }, [here]);
+  if (chain.state === 'error') return <NotFoundPlace />;
+  if (chain.state === 'loading') return <PageHero title={<span className="animate-pulse text-ed-ink-3">Loading…</span>} />;
+  const c = chain.value;
+  const area = here!;
+  return (
+    <>
+      <PageHero crumbs={<Crumbs chain={c} upto={codes.length} />} title={area.name}>
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          <Chip className="border-ed-rule-strong text-ed-ink-2">{kindOf(area)}</Chip>
+          <Chip className="border-ed-rule-strong text-ed-ink-2">PSGC {area.psgc}</Chip>
+          {area.level !== 'region' && <Chip className="border-ed-rule-strong text-ed-ink-3">{fmt.format(Math.round(area.areaKm2))} km²</Chip>}
+        </div>
+      </PageHero>
+      <Wrap className="flex flex-col gap-14 py-12 max-md:gap-10 max-md:py-8">
+        {codes.length === 1 && <RegionBody region={area} />}
+        {codes.length === 2 && <ProvinceBody chain={c} />}
+        {codes.length === 3 && <CityBody chain={c as AreaChain} />}
+      </Wrap>
+    </>
+  );
+}
+
+function RegionalCrime({ region }: { region: DirEntry }) {
+  const crime = useLoad<Metric[]>(() => regionalCrime(region.psgc), [region.psgc]);
+  return (
+    <Section id="crime" title="Crime and safety" status="live" meta="Region" sources={[CW_SRC, { label: `CrimeWatch: ${region.name}`, href: 'https://crimewatch.bettergov.ph/regions/' }]}>
+      <Async value={crime} loading="Loading regional crime figures">{(ms) => <CrimeStats metrics={ms} />}</Async>
+    </Section>
+  );
+}
+
+function RegionBody({ region }: { region: DirEntry }) {
+  const provs = useLoad(() => provinces(region.psgc), [region.psgc]);
+  return (
+    <>
+      <Section id="areas" title="Provinces and districts" status="live" sources={[BOUNDARY_SRC]}>
+        <Async value={provs} loading="Loading provinces">
+          {(ps) => (
+            <ul className="m-0 grid list-none grid-cols-3 gap-x-8 p-0 max-lg:grid-cols-2 max-[620px]:grid-cols-1">
+              {ps.map((p) => (
+                <li key={p.psgc} className="border-b border-ed-rule">
+                  <Link href={placesUrl(region.psgc, p.psgc)} className="flex items-baseline justify-between gap-3 py-2.5 text-[15px] text-ed-ink no-underline hover:text-ed-navy">
+                    {p.name}<span className="font-mono-ed text-[11px] uppercase tracking-[0.1em] text-ed-ink-3">{kindOf(p)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Async>
+      </Section>
+      <RegionalCrime region={region} />
+    </>
+  );
+}
+
+type SortKey<R> = { key: string; label: string; get: (r: R) => number | string | null | undefined; right?: boolean; render?: (r: R) => ReactNode };
+
+/** Sortable ruled table; headers are buttons so sorting works from the keyboard. */
+function SortTable<R>({ rows: all, cols, initial, caption, rowKey, filterLabel }: { rows: R[]; cols: SortKey<R>[]; initial: string; caption: string; rowKey: (r: R) => string; filterLabel?: string }) {
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: initial, dir: 1 });
+  const [q, setQ] = useState('');
+  const fid = useId();
+  const needle = q.trim().toLowerCase();
+  const rows = useMemo(() => (needle ? all.filter((r) => String(cols[0].get(r) ?? '').toLowerCase().includes(needle)) : all), [all, cols, needle]);
+  const sorted = useMemo(() => {
+    const col = cols.find((c) => c.key === sort.key)!;
+    return [...rows].sort((a, b) => {
+      const x = col.get(a), y = col.get(b);
+      if (x == null) return 1;
+      if (y == null) return -1;
+      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'en')) * sort.dir;
+    });
+  }, [rows, cols, sort]);
+  return (
+    <div className="flex flex-col gap-4">
+    {filterLabel && (
+      <div className="flex max-w-md flex-col gap-1.5">
+        <label htmlFor={fid} className="text-[14px] font-semibold text-ed-ink">{filterLabel}</label>
+        <input id={fid} type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off"
+          className="h-11 w-full border border-ed-ink bg-ed-paper px-3 text-[15px] text-ed-ink focus:outline-2 focus:outline-ed-navy" />
+        <p role="status" className="m-0 text-[13px] text-ed-ink-3">{needle ? `${rows.length} of ${all.length} shown` : `${all.length} in total`}</p>
+      </div>
+    )}
+    {needle && rows.length === 0 ? (
+      <p className="m-0 text-[15px] text-ed-ink-2">No matches for “{q}”. <button type="button" onClick={() => setQ('')} className="font-semibold text-ed-navy underline underline-offset-2">Clear the filter</button></p>
+    ) : (
+    <TableWrap>
+      <table className="w-full min-w-[560px] border-collapse text-[14px]">
+        <caption className="visually-hidden">{caption}</caption>
+        <thead className="border-b border-ed-ink">
+          <tr>
+            {cols.map((c) => (
+              <MonoTh key={c.key} right={c.right}>
+                <button type="button" onClick={() => setSort((s) => ({ key: c.key, dir: s.key === c.key ? (s.dir === 1 ? -1 : 1) : (typeof c.get(rows[0]) === 'number' ? -1 : 1) }))}
+                  aria-sort={sort.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
+                  className="font-mono-ed text-[10px] font-medium uppercase tracking-[0.12em] text-ed-ink-2 hover:text-ed-navy">
+                  {c.label}{sort.key === c.key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                </button>
+              </MonoTh>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map((r) => (
+            <tr key={rowKey(r)} className="border-b border-ed-rule">
+              {cols.map((c, i) => (
+                <td key={c.key} className={`py-2 ${c.right ? 'text-right tabular-nums' : ''} ${i === 0 ? 'pr-4' : 'pl-4'}`}>{c.render ? c.render(r) : (c.get(r) ?? '–')}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableWrap>
+    )}
+    </div>
+  );
+}
+
+const num = (v: number | null | undefined, digits = 0) => (v == null ? '–' : digits ? v.toFixed(digits) : fmt.format(Math.round(v)));
+
+function ProvinceBody({ chain }: { chain: Partial<AreaChain> }) {
+  const prov = chain.province!, region = chain.region!;
+  const list = useLoad(async () => {
+    const [ms, idx] = await Promise.all([municities(prov.psgc), censusIndex().catch((): CensusIndex => ({}))]);
+    return ms.map((m) => ({ m, c: idx[m.psgc] }));
+  }, [prov.psgc]);
+  type Row = { m: DirEntry; c?: CensusIndex[string] };
+  return (
+    <>
+      <Async value={list} loading="Loading cities and municipalities">
+        {(rows) => {
+          const total = rows.reduce((s, r) => s + (r.c?.total ?? 0), 0);
+          const area = rows.reduce((s, r) => s + r.m.areaKm2, 0);
+          return (
+            <>
+              <Section id="people" title="People" status="live" meta="2020 census" sources={[CENSUS_SRC]}>
+                <StatGrid>
+                  <Stat label="Population 2020" value={fmt.format(total)} hint={`${rows.filter((r) => r.c).length} of ${rows.length} places with census figures`} />
+                  <Stat label="Density" value={area ? fmt.format(Math.round(total / area)) : '–'} hint={`people per km² over ${fmt.format(Math.round(area))} km²`} />
+                  <Stat label="Cities and municipalities" value={rows.length} hint={`${rows.filter((r) => r.m.kind === 'City').length} cities`} />
+                  <Stat label="Barangays" value={fmt.format(rows.reduce((s, r) => s + (r.c?.barangays ?? 0), 0))} />
+                </StatGrid>
+              </Section>
+              <Section id="areas" title="Cities and municipalities" status="live" sources={[CENSUS_SRC, BOUNDARY_SRC]}>
+                <SortTable<Row> rows={rows} initial="name" filterLabel="Filter by name" caption={`Cities and municipalities in ${prov.name}`} rowKey={(r) => r.m.psgc}
+                  cols={[
+                    { key: 'name', label: 'Name', get: (r) => r.m.name, render: (r) => <Link href={placesUrl(region.psgc, prov.psgc, r.m.psgc)} className="text-ed-navy underline underline-offset-2 hover:text-ed-navy-2">{r.m.name}</Link> },
+                    { key: 'kind', label: 'Type', get: (r) => kindOf(r.m) },
+                    { key: 'pop', label: 'Population 2020', right: true, get: (r) => r.c?.total, render: (r) => num(r.c?.total) },
+                    { key: 'density', label: 'Per km²', right: true, get: (r) => (r.c && r.m.areaKm2 ? r.c.total / r.m.areaKm2 : null), render: (r) => num(r.c && r.m.areaKm2 ? r.c.total / r.m.areaKm2 : null) },
+                    { key: 'age', label: 'Median age', right: true, get: (r) => r.c?.medianAge, render: (r) => num(r.c?.medianAge, 1) },
+                    { key: 'bgy', label: 'Barangays', right: true, get: (r) => r.c?.barangays, render: (r) => num(r.c?.barangays) },
+                  ]} />
+              </Section>
+            </>
+          );
+        }}
+      </Async>
+      <RegionalCrime region={region as DirEntry} />
+    </>
+  );
+}
+
+type BgyRow = DirEntry & { pop?: CensusDoc['barangays'][string] };
+
+function CityBody({ chain }: { chain: AreaChain }) {
+  const city = chain.municity!;
+  const data = useLoad(async () => {
+    const [bgys, census, cw] = await Promise.all([
+      barangays(city.psgc).catch((): DirEntry[] => []),
+      barangayCensus(chain).catch((): BgyCensus | undefined => undefined),
+      populationFor(chain).catch((): PopRow | undefined => undefined),
+    ]);
+    const doc = census ? await fetchDoc(city.psgc) : undefined;
+    return { bgys: bgys.map((b): BgyRow => ({ ...b, pop: doc?.barangays[b.psgc] })), census, cw, doc };
+  }, [city.psgc]);
+  return (
+    <>
+      <Async value={data} loading="Loading census and barangays">
+        {({ bgys, census, cw, doc }) => {
+          const t = census?.city;
+          const ranked = [...bgys].filter((b) => b.pop).sort((a, b) => b.pop!.total - a.pop!.total);
+          return (
+            <>
+              <Section id="people" title="People" status="live" meta="2020 census, CrimeWatch 2024" sources={[CENSUS_SRC, CW_SRC, ...(cw ? [{ label: `CrimeWatch page for ${cw.name}`, href: placeUrl(cw.slug) }] : [])]}>
+                <StatGrid>
+                  <Stat label="Population 2020" value={t ? fmt.format(t.total) : '–'} hint="PSA census" />
+                  <Stat label="Population 2024" value={cw?.pop2024 && !cw.suspect ? fmt.format(cw.pop2024) : '–'}
+                    hint={cw?.growth != null && !cw.suspect ? `${cw.growth.toFixed(2)}% a year since 2020` : cw?.suspect ? 'Source repeats figures for a same-named place' : 'Not matched'} />
+                  <Stat label="Density" value={t && city.areaKm2 ? fmt.format(Math.round(t.total / city.areaKm2)) : '–'} hint={`people per km² over ${city.areaKm2.toFixed(1)} km²`} />
+                  <Stat label="Median age" value={t?.medianAge?.toFixed(1) ?? '–'} hint={t ? `${((t.age0to14 / t.total) * 100).toFixed(1)}% under 15, ${((t.age65plus / t.total) * 100).toFixed(1)}% 65+` : undefined} />
+                </StatGrid>
+                {ranked.length > 0 && (
+                  <p className="m-0 max-w-measure text-[15px] leading-relaxed text-ed-ink-2">
+                    Largest barangay: <strong className="font-semibold text-ed-ink">{ranked[0].name}</strong> ({fmt.format(ranked[0].pop!.total)}). Smallest: {ranked.at(-1)!.name} ({fmt.format(ranked.at(-1)!.pop!.total)}).
+                  </p>
+                )}
+                {!doc && <Note>No 2020 census file for this place yet.</Note>}
+              </Section>
+
+              <Section id="affluence" title="Affluence" status="gap" sources={[SAE_SRC]}>
+                <Note>City and municipal poverty incidence (PSA small area estimates, 2018 and 2021) will appear here once the PSA tables are converted.</Note>
+              </Section>
+
+              <Section id="barangays" title={`Barangays (${bgys.length})`} status="live" meta="Pick one for its area report" sources={[CENSUS_SRC, BOUNDARY_SRC]}>
+                {bgys.length === 0 ? <Note>The boundary source has no barangay shapes for this place.</Note> : (
+                  <SortTable<BgyRow> rows={bgys} initial="name" filterLabel="Filter barangays by name" caption={`Barangays of ${city.name}`} rowKey={(b) => b.psgc}
+                    cols={[
+                      { key: 'name', label: 'Barangay', get: (b) => b.name, render: (b) => b.point
+                        ? <Link href={reportUrl({ ...b.point, label: `${b.name}, ${city.name}`, precision: 'area' })} className="text-ed-navy underline underline-offset-2 hover:text-ed-navy-2">{b.name}</Link> : b.name },
+                      { key: 'pop', label: 'Population', right: true, get: (b) => b.pop?.total, render: (b) => num(b.pop?.total) },
+                      { key: 'rank', label: 'Rank', right: true, get: (b) => (b.pop ? ranked.indexOf(b) + 1 : null), render: (b) => (b.pop ? ordinal(ranked.indexOf(b) + 1) : '–') },
+                      { key: 'density', label: 'Per km²', right: true, get: (b) => (b.pop && b.areaKm2 > 0.01 ? b.pop.total / b.areaKm2 : null), render: (b) => num(b.pop && b.areaKm2 > 0.01 ? b.pop.total / b.areaKm2 : null) },
+                      { key: 'age', label: 'Median age', right: true, get: (b) => b.pop?.medianAge, render: (b) => num(b.pop?.medianAge, 1) },
+                      { key: 'kids', label: 'Under 15', right: true, get: (b) => (b.pop ? b.pop.age0to14 / b.pop.total : null), render: (b) => (b.pop ? `${((b.pop.age0to14 / b.pop.total) * 100).toFixed(1)}%` : '–') },
+                      { key: 'old', label: '65+', right: true, get: (b) => (b.pop ? b.pop.age65plus / b.pop.total : null), render: (b) => (b.pop ? `${((b.pop.age65plus / b.pop.total) * 100).toFixed(1)}%` : '–') },
+                    ]} />
+                )}
+              </Section>
+            </>
+          );
+        }}
+      </Async>
+      <RegionalCrime region={chain.region} />
+    </>
+  );
+}
+
+async function fetchDoc(psgc: string): Promise<CensusDoc | undefined> {
+  const { cachedJson } = await import('../lib/http');
+  const { DATA_BASE } = await import('../lib/census');
+  return cachedJson<CensusDoc>(`${DATA_BASE}/pop2020/${psgc}.json`).catch(() => undefined);
+}
