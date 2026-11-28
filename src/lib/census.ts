@@ -8,7 +8,8 @@ type Totals = Omit<BgyPop, 'name'>;
 export type CensusDoc = { source: string; sourceUrl: string; year: number; municity: { psgc: string; name: string }; totals: Totals; barangays: Record<string, BgyPop> };
 export type BgyCensus = { barangay?: BgyPop; matchedBy?: 'psgc' | 'name'; city: Totals; rank?: number; count: number; source: string; sourceUrl: string; year: number };
 
-export const DATA_BASE = `${import.meta.env.BASE_URL}data`;
+// import.meta.env only exists under Vite; the MCP server bundle runs without it.
+export const DATA_BASE = `${import.meta.env?.BASE_URL ?? '/'}data`;
 
 export async function barangayCensus(chain: AreaChain): Promise<BgyCensus | undefined> {
   if (!chain.municity) return undefined;

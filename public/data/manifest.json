@@ -80,7 +80,15 @@
         "records": 55829,
         "unassigned": 136
       }
+    },
+    "places": {
+      "built": "2026-11-28T14:15:12.207Z",
+      "output": "places/index.json",
+      "page": "https://github.com/faeldon/philippines-json-maps",
+      "regions": 18,
+      "provinces": 88,
+      "towns": 1642
     }
   },
-  "generated": "2026-11-28T13:46:40.682Z"
+  "generated": "2026-11-28T14:15:12.207Z"
 }

@@ -35,3 +35,6 @@ data/raw/
 public/data/*.tmp/
 public/data/*.old/
 public/data/*.old-*/
+
+# Vercel build output (npm run build:vercel) and project link
+.vercel

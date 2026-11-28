@@ -14,11 +14,16 @@ export const inPhilippines = (p: LngLat) =>
 
 type NominatimHit = { lat: string; lon: string; display_name: string; addresstype?: string; type: string; class?: string; category?: string; place_rank: number };
 
+// Calls queue behind each other, so concurrent searches (the MCP server) still go out 1.1 s apart.
 let last = 0;
-async function throttle() {
-  const wait = last + 1100 - Date.now();
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  last = Date.now();
+let queue: Promise<void> = Promise.resolve();
+function throttle(): Promise<void> {
+  queue = queue.then(async () => {
+    const wait = last + 1100 - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    last = Date.now();
+  });
+  return queue;
 }
 
 function precisionOf(rank: number): Place['precision'] {
@@ -27,11 +32,12 @@ function precisionOf(rank: number): Place['precision'] {
   return 'area';
 }
 
-export async function geocode(q: string): Promise<Place[]> {
+/** `init` lets a server identify itself (Nominatim's policy asks for a User-Agent); browsers can't set one. */
+export async function geocode(q: string, init?: RequestInit): Promise<Place[]> {
   await throttle();
   const u = new URL(`${NOMINATIM}/search`);
   u.search = new URLSearchParams({ q, format: 'jsonv2', countrycodes: 'ph', limit: '6', 'accept-language': 'en' }).toString();
-  const hits = JSON.parse(await getText(u.toString())) as NominatimHit[];
+  const hits = JSON.parse(await getText(u.toString(), init)) as NominatimHit[];
   return hits.map((h) => ({
     lat: +h.lat,
     lon: +h.lon,

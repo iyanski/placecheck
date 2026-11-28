@@ -243,6 +243,10 @@ PlaceCheck is an independent, open-source civic-tech project. It is not a govern
 - ${abs('/data/pop2020/index.json')}: population, median age and barangay count per city and municipality, keyed by PSGC
 - ${abs('/data/pop2020/{municityPsgc}.json')}: every barangay in one city or municipality, with sex and age groups
 - ${abs('/data/manifest.json')}: provenance for each hosted file (source URL, retrieval time, SHA-256)
-`);
+${process.env.PLACECHECK_MCP ? `
+## MCP server
+
+- ${abs('/mcp')}: Model Context Protocol server (Streamable HTTP, no sign-in) with tools to geocode an address, get an area report for a point, search places by name, and profile any region, province, city, municipality or barangay by PSGC code
+` : ''}`);
 
 console.log(`build-seo: ${pages.length} pages prerendered${SITE ? `, sitemap.xml with ${pages.length} URLs` : ''}; robots.txt, llms.txt and 404.html written`);

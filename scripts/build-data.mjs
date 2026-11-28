@@ -4,7 +4,7 @@
 // own files and is deliberately not touched here.
 //
 //   npm run data              build from the source files in data/raw/ (the census downloads once if missing)
-//   npm run data -- census    one dataset: census | poverty | housing | map | facilities | index
+//   npm run data -- census    one dataset: census | poverty | housing | map | places | facilities | index
 //   add --force               rebuild even when the source is unchanged
 //
 // Outputs:
@@ -14,6 +14,7 @@
 //   public/data/housing/rppi.json              BSP property prices for its five areas, and which area each city is in
 //   public/data/map/places.json                population and poverty per province and per city, for the home page map
 //   public/data/map/facilities.json            mapped schools, hospitals and amenities per city (OpenStreetMap), for the map
+//   public/data/places/index.json              region -> province/district -> city/municipality names and PSGC codes, for place search (MCP server)
 //   public/data/manifest.json                  provenance: source URL, retrieval time, SHA-256, counts
 //
 // Each dataset is built into a temporary folder, checked, and only then swapped in, so a failed or
@@ -273,6 +274,27 @@ async function buildMapFile(manifest) {
   return 'updated';
 }
 
+// ---- places ---------------------------------------------------------------------------------
+
+async function buildPlacesFile(manifest) {
+  // The PSGC hierarchy the boundary files use, as one small file, so place search needs no boundary fetches.
+  const regions = await hierarchy(RAW, 'places');
+  if (!regions.length) throw new Error('no PSGC hierarchy (offline and nothing cached)');
+  const provinces = regions.flatMap((r) => r.children ?? []);
+  const towns = provinces.flatMap((p) => p.children ?? []);
+  check('places: regions', regions.length, [17, 19]);
+  check('places: provinces/districts', provinces.length, [80, 100]);
+  check('places: towns', towns.length, [1550, 1700]);
+  const tmp = join(OUT, 'places.tmp');
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  writeFileSync(join(tmp, 'index.json'), JSON.stringify({ source: 'PSGC boundaries: NAMRIA and PSA via OCHA, faeldon/philippines-json-maps', sourceUrl: 'https://github.com/faeldon/philippines-json-maps', regions }));
+  swapInto(tmp, join(OUT, 'places'));
+  manifest.datasets.places = { built: new Date().toISOString(), output: 'places/index.json', page: 'https://github.com/faeldon/philippines-json-maps', regions: regions.length, provinces: provinces.length, towns: towns.length };
+  console.log(`places: ${regions.length} regions, ${provinces.length} provinces/districts, ${towns.length} towns`);
+  return 'updated';
+}
+
 // ---- facilities -----------------------------------------------------------------------------
 
 const OSM_TILES = 'https://huggingface.co/datasets/bettergovph/ph-osm-pmtiles/resolve/main/ph_osm.pmtiles';
@@ -426,6 +448,7 @@ if (!only || only === 'census') await run('census', buildCensus);
 if (!only || only === 'poverty') await run('poverty', buildPovertyFile);
 if (!only || only === 'housing') await run('housing', buildHousingFile);
 if (!only || only === 'map') await run('map', buildMapFile);
+if (!only || only === 'places') await run('places', buildPlacesFile);
 if (only === 'facilities') await run('facilities', buildFacilitiesFile);
 
 if (Object.values(results).includes('updated')) {

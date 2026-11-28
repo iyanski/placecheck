@@ -40,6 +40,7 @@
 - [Testing](#testing)
 - [Project structure](#project-structure)
 - [Configuration and deployment](#configuration-and-deployment)
+- [MCP server](#mcp-server)
 - [Open data](#open-data)
 - [Known limitations](#known-limitations)
 - [Contributing](#contributing)
@@ -151,6 +152,10 @@ Without a Google key the site works fully on Nominatim and OpenStreetMap.
 | `npm run data -- index` | Rebuild only the census city index from existing files |
 | `npm run data -- poverty` | PSA small area poverty estimates from the workbooks in `data/raw/` (names containing "sae"), matched to current PSGC codes: `public/data/poverty/sae.json` |
 | `npm run data -- housing` | BSP property prices from `data/manual/bsp-rppi.json` (transcribed from the quarterly PDF), with every city mapped to its BSP area: `public/data/housing/rppi.json` |
+| `npm run data -- places` | Region, province and city/municipality names and PSGC codes for place search: `public/data/places/index.json` |
+| `npm run build:vercel` | `npm run build`, then bundle the MCP server and write Vercel's Build Output API folder (`.vercel/output`) |
+| `npm run mcp:dev` | MCP server over Streamable HTTP at `http://localhost:8787/mcp` |
+| `npm run mcp:stdio` | MCP server over stdio, for desktop clients |
 | `npm run typecheck` | `tsc -b` |
 | `npm run lint` | oxlint |
 
@@ -158,15 +163,23 @@ Without a Google key the site works fully on Nominatim and OpenStreetMap.
 
 | Command | Suite |
 |---|---|
-| `npm test` | Vitest: geometry (point in polygon, interior points, tile maths), name normalisation and coordinate parsing, OSM layer mapping, the noise heuristic, Google place-type precision, census code remapping, median age and grouping |
+| `npm test` | Vitest: MCP place search, PSGC lookup, response shaping and the HTTP endpoint (`mcp/__tests__`); geometry (point in polygon, interior points, tile maths), name normalisation and coordinate parsing, OSM layer mapping, the noise heuristic, Google place-type precision, census code remapping, median age and grouping |
 
 Browser checks are currently manual: reports for Lapu-Lapu, Marikina, Davao, Baguio, Dumaguete (NIR), Manila and Quezon City, and every page at desktop and phone width.
 
 ## Project structure
 
 ```text
+mcp/
+  server.ts             MCP tools on top of src/lib
+  places.ts             place search and PSGC lookup
+  summaries.ts          report data -> compact JSON with sources and caveats
+  geocoder.ts           coordinates, Google Places (server key) or Nominatim
+  http.ts, vercel.ts    stateless Streamable HTTP endpoint and the Vercel entry
+  dev.ts, stdio.ts      local servers
 scripts/
   build-data.mjs        npm run data: download, convert, write public/data
+  build-vercel.mjs      npm run build:vercel: site + bundled MCP server as Vercel build output
   lib/census.mjs        census rows → per-city JSON (PSGC remaps, median age)
   lib/poverty.mjs       PSA small area estimates (parser pending the source file)
 public/
@@ -210,6 +223,47 @@ src/
 Crawlers and link previews mostly don't run JavaScript, so the build writes a real HTML file for each fixed page and for every region, province, city and municipality (about 1,750 pages). Each one carries its own title, description, canonical link, Open Graph and Twitter card (`public/og.png`), JSON-LD (WebSite with SearchAction, BreadcrumbList, AdministrativeArea, and a Dataset on `/data/`) and the page's content. The app replaces that content when it loads. The build also writes `sitemap.xml`, `robots.txt` (all crawlers welcome, AI crawlers included), `llms.txt` and `404.html`.
 
 Page titles and descriptions live in `src/lib/seo.ts`, which drives both the prerender and the `<head>` updates during in-app navigation. Place names are cached in `data/raw/places-hierarchy.json`, so builds work offline after the first one.
+
+## MCP server
+
+PlaceCheck is also a [Model Context Protocol](https://modelcontextprotocol.io) server, so AI assistants can answer “what is it like to live here?” from the same data and code as the site. It runs as one Vercel function at `/mcp` (Streamable HTTP, stateless, no sign-in), next to the static site.
+
+| Tool | What it returns |
+|---|---|
+| `get_area_report` | For an address or `lat`/`lon`: schools, amenities and transport within 1 km, a noise estimate, the barangay's 2020 census, city poverty, BSP housing prices, city facility counts, NOAH hazards at the point and regional crime. Sections that fail are listed under `unavailable`. |
+| `geocode_address` | Candidates for an address, landmark or pasted coordinates, with precision (exact, street, area) |
+| `search_places` | Regions, provinces, cities, municipalities and barangays by name, with PSGC codes. `"San Isidro, Nueva Ecija"` narrows by province; `"Lahug, Cebu City"` finds a barangay. |
+| `get_place_profile` | Area-wide figures for any PSGC code, region down to barangay |
+| `list_barangays` | Every barangay in a city or municipality with population and median age |
+| `list_sources` | Sources, licences and limits |
+
+Every tool is read-only. Responses are compact JSON with the year, unit, source and caveats beside each figure; no geometry.
+
+**Connect a client** (replace the origin with the deployment's):
+
+```bash
+claude mcp add --transport http placecheck https://placecheck.example/mcp   # Claude Code
+npx @modelcontextprotocol/inspector                                         # browse the tools
+```
+
+In Claude (web or desktop), add a custom connector with the same URL. For a local stdio server, run `npm run mcp:stdio` from the repo root.
+
+**How it is built.** `mcp/server.ts` registers the tools on top of `src/lib` (the site's own boundary, hazard, OSM, census, poverty, housing and CrimeWatch code). `mcp/data.ts` points the shared fetch helper at a copy of `public/data` on disk, so the function never fetches its own site. `scripts/build-vercel.mjs` bundles the server with esbuild into `.vercel/output/functions/mcp.func` and copies `dist/` to `.vercel/output/static`; Vercel deploys that folder as is (Build Output API v3). Bundling is deliberate: Vercel compiles `api/*.ts` file by file, and the extensionless ESM imports in `src/lib` don't resolve under Node at runtime.
+
+**Geocoding.** Pasted coordinates skip the geocoder. Otherwise the server uses Google Places (New) Text Search when `GOOGLE_MAPS_SERVER_KEY` is set (a server key, sent as a header, never in URLs or logs; the site's browser key is referrer-locked and won't work), and the public Nominatim server when it isn't: one request every 1.1 s per instance with an identifying User-Agent, answers cached for a day, and a short queue that refuses rather than waits. Under real load, use a hosted geocoder or the Google key.
+
+| Setting | Notes |
+|---|---|
+| `GOOGLE_MAPS_SERVER_KEY` | Optional. Google Maps Platform key with Places API (New), restricted to that API. |
+| `SITE_URL` | Optional. Adds `placecheckUrl` links to responses. On Vercel the build defaults it to the production domain. |
+
+### Deploying to Vercel
+
+1. Import the repository in Vercel. `vercel.json` sets the install and build commands; leave the framework as Other.
+2. Optionally set `SITE_URL` and `GOOGLE_MAPS_SERVER_KEY` under Project → Settings → Environment Variables.
+3. Deploy. The site is served from `/` and the MCP server from `/mcp`.
+
+To check a build locally: `npm run build:vercel`, or `npm run mcp:dev` for the server alone.
 
 ## Open data
 

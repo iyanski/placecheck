@@ -12,7 +12,15 @@ export class HttpError extends Error {
   }
 }
 
+/**
+ * Reads site-relative URLs ("/data/...") some other way than fetch. The MCP server sets this to read the
+ * hosted JSON from disk, since there is no page origin to resolve them against.
+ */
+let localReader: ((path: string) => Promise<string>) | undefined;
+export const setLocalReader = (read: typeof localReader) => { localReader = read; };
+
 export async function getText(url: string, init?: RequestInit, timeoutMs = 30000): Promise<string> {
+  if (localReader && url.startsWith('/')) return localReader(url);
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {

@@ -45,3 +45,16 @@ export function loadReport(p: LngLat, onUpdate: (patch: Partial<ReportParts>) =>
   settle(chain.then((c) => (c.municity ? povertyFor(c.municity.psgc) : undefined)), (poverty) => onUpdate({ poverty }));
   settle(chain.then((c) => (c.municity ? housingFor(c.municity.psgc) : undefined)), (housing) => onUpdate({ housing }));
 }
+
+const PARTS = Object.keys(emptyReport()) as (keyof ReportParts)[];
+
+/** The whole report once every part has settled (servers and tests; the page uses loadReport). */
+export function reportFor(p: LngLat): Promise<ReportParts> {
+  return new Promise((resolve) => {
+    const parts = emptyReport();
+    loadReport(p, (patch) => {
+      Object.assign(parts, patch);
+      if (PARTS.every((k) => parts[k].state !== 'loading')) resolve(parts);
+    });
+  });
+}
