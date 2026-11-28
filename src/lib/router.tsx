@@ -1,10 +1,17 @@
 // A tiny History API router: path URLs, no dependency. The host must serve index.html for unknown
 // paths (SPA fallback); Vite's dev server already does.
 import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
+import { trackPageView } from './analytics';
 
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
-if (typeof window !== 'undefined') addEventListener('popstate', notify);
+const notify = () => {
+  listeners.forEach((l) => l());
+  trackPageView();
+};
+if (typeof window !== 'undefined') {
+  addEventListener('popstate', notify);
+  trackPageView(); // remembers the landing path
+}
 
 function subscribe(l: () => void) {
   listeners.add(l);

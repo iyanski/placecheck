@@ -21,7 +21,7 @@ export const PAGE_META: Record<string, Meta> = {
   '/data/': { title: 'Open data', description: 'Download the 2020 census by barangay and PSA poverty incidence for every Philippine city and municipality as static JSON. No key, no rate limit.' },
   '/ai/': { title: 'Use with AI assistants', description: 'Connect Claude, ChatGPT or any MCP client to PlaceCheck and ask about schools, transport, flood risk, poverty and crime for any Philippine address. Free, no key.' },
   '/about/': { title: 'About PlaceCheck', description: 'PlaceCheck is an independent, open-source civic-tech project that puts the open data for any Philippine address on one page.' },
-  '/privacy/': { title: 'Privacy', description: 'PlaceCheck has no accounts, cookies or analytics. What leaves your browser when you look up an address, and who receives it.' },
+  '/privacy/': { title: 'Privacy', description: 'PlaceCheck has no accounts, and counts visits with Google Analytics only if you agree. What leaves your browser when you look up an address, and who receives it.' },
   '/accessibility/': { title: 'Accessibility', description: 'PlaceCheck aims to meet WCAG 2.2 level AA. What we test, known issues, and how to report a problem.' },
 };
 

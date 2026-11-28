@@ -125,7 +125,7 @@ Rules the code follows:
 | | |
 |---|---|
 | **Accessibility** | WCAG 2.2 AA is the target, not yet an audited claim. Keyboard-operable search suggestions (ARIA combobox) and sortable tables; hazard levels in words as well as colour; everything on the map also listed in text; no sideways scrolling at 375 px. |
-| **Privacy** | No accounts, cookies or analytics. Search text goes to Google or Nominatim; map tiles and data load directly from their hosts. A report’s address is in its URL so it can be shared. |
+| **Privacy** | No accounts. Visits are counted with Google Analytics via Google Tag Manager (GTM-W54ZRWQS, in index.html; skipped on localhost) only after the visitor accepts in the consent bar (Consent Mode v2 defaults denied as a backstop; declining later clears _ga cookies and reloads) (src/components/ConsentBar.tsx, choice in localStorage `placecheck:consent`, footer "Cookie settings" reopens it). In-app navigation pushes a `pc_page_view` event without the address query. Search text goes to Google or Nominatim; map tiles and data load directly from their hosts. A report’s address is in its URL so it can be shared. |
 | **Security** | Static output only. The Google key is a browser key and ships in the bundle: restrict it by HTTP referrer and to the Maps JavaScript API and Places API (New). |
 
 ## Getting started

@@ -280,13 +280,18 @@ function About() {
 
 function Privacy() {
   return (
-    <Page title="Privacy" lede="PlaceCheck has no accounts, cookies or analytics. Here is what leaves your browser when you use it."
-      toc={[['search', 'What you type'], ['data', 'Loading a report'], ['links', 'Links you share']]}>
+    <Page title="Privacy" lede="PlaceCheck has no accounts, and counts visits with Google Analytics only if you agree. Here is what leaves your browser when you use it."
+      toc={[['search', 'What you type'], ['data', 'Loading a report'], ['analytics', 'Visit statistics'], ['links', 'Links you share']]}>
       <Part id="search" title="What you type">
         <p>Address searches are sent to {googleEnabled ? <><strong>Google Maps</strong> (as you type, for suggestions), or to </> : null}<strong>Nominatim</strong>, the OpenStreetMap geocoder, to find coordinates. Their privacy policies apply: <Ext href="https://policies.google.com/privacy">Google</Ext>, <Ext href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap Foundation</Ext>.</p>
       </Part>
       <Part id="data" title="Loading a report">
         <p>Your browser fetches map tiles and data files directly from their hosts: Hugging Face (hazards, OpenStreetMap), GitHub (boundaries and map label fonts), CrimeWatch, BetterGov.PH (footer logo), {googleEnabled ? 'Google Maps' : 'OpenStreetMap tile servers'} and this site. Each host sees your IP address and the area being loaded, as with any website.</p>
+      </Part>
+      <Part id="analytics" title="Visit statistics">
+        <p>We count visits with <strong>Google Analytics</strong>, loaded through <strong>Google Tag Manager</strong>, but only if you say yes. On your first visit a small bar asks; you can change your answer at any time with <strong>Cookie settings</strong> in the footer. Your choice is kept in your browser, not on a server.</p>
+        <p>If you accept, Google Analytics sets cookies to tell repeat visits apart and records which pages you open, your device and browser, and roughly where you are (country and city, from your IP address). If you decline, or haven’t answered yet, Google Tag Manager and Google Analytics are not loaded at all, so nothing is sent to Google for statistics. If you accepted and later decline, we delete the Google Analytics cookies and reload the page without them. There are no ads, so advertising signals are always off.</p>
+        <p>The addresses you look up are never part of these statistics: for report pages we send the page type, not the address in the URL. We use the figures only to see which pages people find useful, and don’t sell or share them. Under the Philippine Data Privacy Act of 2012 (Republic Act 10173), your consent is the basis for this processing, and you can withdraw it as easily as you gave it. Google’s <Ext href="https://policies.google.com/privacy">privacy policy</Ext> applies.</p>
       </Part>
       <Part id="links" title="Links you share">
         <p>A report’s address and coordinates are in its URL so it can be bookmarked and shared. Anyone you send the link to sees that address.</p>

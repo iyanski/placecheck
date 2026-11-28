@@ -4,6 +4,8 @@ import { Link, navigate } from '../lib/router';
 import { reportUrl, searchUrl } from '../lib/urls';
 import { SearchBox } from './SearchBox';
 import { Wrap } from './ui';
+import { ConsentBar } from './ConsentBar';
+import { openConsent } from '../lib/consent';
 
 const PRIMARY = [
   { href: '/', label: 'Home' },
@@ -127,7 +129,7 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
               { href: 'https://github.com/iyanski/placecheck', label: 'GitHub', external: true },
               { href: 'https://crimewatch.bettergov.ph/', label: 'CrimeWatch', external: true },
               { href: 'https://about.bettergov.ph/volunteer/', label: 'Volunteer', external: true },
-            ]} />
+            ]} extra={<button type="button" onClick={openConsent} className="cursor-pointer border-0 bg-transparent p-0 text-[15px] text-white/80 hover:text-white hover:underline">Cookie settings</button>} />
           </div>
           <div className="mt-14 flex flex-wrap items-center justify-between gap-6 border-t border-white/20 pt-7 max-md:mt-10">
             <p className="m-0 font-mono-ed text-[11px] uppercase leading-relaxed tracking-[0.1em] text-white/70 max-md:text-[10px]">
@@ -140,11 +142,12 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
           </div>
         </Wrap>
       </footer>
+      <ConsentBar />
     </div>
   );
 }
 
-function FooterCol({ title, links }: { title: string; links: { href: string; label: string; external?: boolean }[] }) {
+function FooterCol({ title, links, extra }: { title: string; links: { href: string; label: string; external?: boolean }[]; extra?: ReactNode }) {
   return (
     <div>
       <h2 className="mb-5 font-mono-ed text-[11px] font-medium uppercase tracking-[0.14em] text-white">{title}</h2>
@@ -156,6 +159,7 @@ function FooterCol({ title, links }: { title: string; links: { href: string; lab
               : <Link className="text-white/80 no-underline hover:text-white hover:underline" href={l.href}>{l.label}</Link>}
           </li>
         ))}
+        {extra && <li>{extra}</li>}
       </ul>
     </div>
   );

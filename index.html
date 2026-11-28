@@ -2,6 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Google Tag Manager (GTM-W54ZRWQS), loaded only after the visitor accepts in the consent bar
+         (src/components/ConsentBar.tsx). Declining or not answering means no request to Google at all.
+         Never loaded on localhost, so local work stays out of the stats. -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      // Consent Mode v2 defaults as a second safeguard; no ads, so the ad signals stay denied.
+      gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      window.pcLoadGtm = function () {
+        if (window.pcGtmLoaded || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
+        window.pcGtmLoaded = true;
+        gtag('consent', 'update', { analytics_storage: 'granted' });
+        (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-W54ZRWQS');
+      };
+      try { if (localStorage.getItem('placecheck:consent') === 'granted') window.pcLoadGtm(); } catch (e) {}
+    </script>
+    <!-- End Google Tag Manager -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
