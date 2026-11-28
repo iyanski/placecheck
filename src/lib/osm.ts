@@ -142,7 +142,11 @@ export async function poisAround(p: LngLat): Promise<Poi[]> {
 export const by = (pois: Poi[], ...groups: PoiGroup[]) => pois.filter((x) => groups.includes(x.group));
 export const nearest = (pois: Poi[], ...groups: PoiGroup[]) => by(pois, ...groups)[0];
 
-export type NoiseEstimate = { score: number; band: 'Quiet' | 'Moderate' | 'Busy' | 'Loud'; reasons: string[] };
+/** A reason as an English template and its values, so the site can show it in any language. */
+export type NoiseReason = { msg: string; vars: Record<string, string | number> };
+export type NoiseEstimate = { score: number; band: 'Quiet' | 'Moderate' | 'Busy' | 'Loud'; reasons: string[]; why: NoiseReason[] };
+
+const fillIn = ({ msg, vars }: NoiseReason) => msg.replace(/\{(\w+)\}/g, (m, k: string) => String(vars[k] ?? m));
 
 /**
  * GUESS: a heuristic, not a measurement. Points for proximity to the sources that dominate urban noise
@@ -152,27 +156,28 @@ export type NoiseEstimate = { score: number; band: 'Quiet' | 'Moderate' | 'Busy'
  */
 export function noiseEstimate(pois: Poi[]): NoiseEstimate {
   let score = 0;
-  const reasons: string[] = [];
+  const why: NoiseReason[] = [];
   const road = nearest(pois, 'road_major');
   if (road && road.distance <= NOISE_RADIUS_M) {
     score += road.distance < 75 ? 3 : road.distance < 150 ? 2 : 1;
-    reasons.push(`${road.name ?? 'A major road'} (${road.tags.highway}) about ${Math.round(road.distance)} m away`);
+    const vars = { name: road.name ?? '', kind: String(road.tags.highway), m: Math.round(road.distance) };
+    why.push({ msg: road.name ? '{name} ({kind}) about {m} m away' : 'A major road ({kind}) about {m} m away', vars });
   }
   const rail = nearest(pois, 'rail');
   if (rail && rail.distance <= NOISE_RADIUS_M) {
     score += rail.distance < 150 ? 2 : 1;
-    reasons.push(`${rail.name ?? 'A rail'} station about ${Math.round(rail.distance)} m away`);
+    why.push({ msg: rail.name ? '{name} station about {m} m away' : 'A rail station about {m} m away', vars: { name: rail.name ?? '', m: Math.round(rail.distance) } });
   }
   const air = nearest(pois, 'airport');
   if (air && air.distance <= 5000) {
     score += air.distance < 2000 ? 3 : 1;
-    reasons.push(`${air.name ?? 'An airport'} about ${(air.distance / 1000).toFixed(1)} km away`);
+    why.push({ msg: air.name ? '{name} about {km} km away' : 'An airport about {km} km away', vars: { name: air.name ?? '', km: (air.distance / 1000).toFixed(1) } });
   }
   const night = by(pois, 'nightlife').filter((x) => x.distance <= NOISE_RADIUS_M);
   if (night.length >= 3) {
     score += 1;
-    reasons.push(`${night.length} bars, clubs or karaoke venues within ${NOISE_RADIUS_M} m`);
+    why.push({ msg: '{n} bars, clubs or karaoke venues within {m} m', vars: { n: night.length, m: NOISE_RADIUS_M } });
   }
   const band = score <= 1 ? 'Quiet' : score <= 3 ? 'Moderate' : score <= 5 ? 'Busy' : 'Loud';
-  return { score, band, reasons };
+  return { score, band, reasons: why.map(fillIn), why };
 }

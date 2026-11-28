@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from '../lib/router';
 import type { Loadable } from '../lib/report';
+import { t } from '../i18n';
 
 export type Status = 'live' | 'estimate' | 'context' | 'gap';
 
@@ -21,7 +22,7 @@ export function Chip({ children, className = '', title }: { children: ReactNode;
 }
 
 export const StatusChip = ({ status }: { status: Status }) => (
-  <Chip className={STATUS[status].cls} title={STATUS[status].title}>{status === 'estimate' && <WarnIcon />}{STATUS[status].label}</Chip>
+  <Chip className={STATUS[status].cls} title={t(STATUS[status].title)}>{status === 'estimate' && <WarnIcon />}{t(STATUS[status].label)}</Chip>
 );
 
 /** Warning triangle (Lucide "triangle-alert"); warnings always pair colour with an icon and words. */
@@ -48,7 +49,7 @@ export type SourceLink = { label: string; href: string };
 export function SourceLine({ sources }: { sources: SourceLink[] }) {
   return (
     <p className="m-0 font-sans-ed text-[12px] leading-snug text-ed-ink-3">
-      <span className="mr-1.5 font-mono-ed text-[10px] uppercase tracking-[0.14em] text-ed-ink-2">Source{sources.length > 1 ? 's' : ''}</span>
+      <span className="mr-1.5 font-mono-ed text-[10px] uppercase tracking-[0.14em] text-ed-ink-2">{sources.length > 1 ? t('Sources') : t('Source')}</span>
       {sources.map((s, i) => (
         <span key={s.href}>
           {i > 0 && ' · '}
@@ -103,13 +104,13 @@ export function Note({ children, tone = 'plain' }: { children: ReactNode; tone?:
 }
 
 /** Loading line: plain Inter text (mono is for labels, never sentences). */
-export const Loading = ({ children = 'Loading…' }: { children?: ReactNode }) => (
-  <p role="status" className="m-0 animate-pulse text-[14px] text-ed-ink-3">{children}</p>
+export const Loading = ({ children }: { children?: ReactNode }) => (
+  <p role="status" className="m-0 animate-pulse text-[14px] text-ed-ink-3">{children ?? t('Loading…')}</p>
 );
 
-export function Async<T>({ value, children, loading = 'Loading' }: { value: Loadable<T>; children: (v: T) => ReactNode; loading?: ReactNode }) {
-  if (value.state === 'loading') return <Loading>{loading}…</Loading>;
-  if (value.state === 'error') return <Note tone="error">Couldn’t load this source: {value.error}</Note>;
+export function Async<T>({ value, children, loading }: { value: Loadable<T>; children: (v: T) => ReactNode; loading?: ReactNode }) {
+  if (value.state === 'loading') return <Loading>{loading ?? t('Loading')}…</Loading>;
+  if (value.state === 'error') return <Note tone="error">{t('Couldn’t load this source: {error}', { error: value.error })}</Note>;
   return <>{children(value.value)}</>;
 }
 

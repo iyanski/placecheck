@@ -293,6 +293,10 @@ Credit the PSA as the source and PlaceCheck for the conversion (CC BY).
 - Census figures are from May 2020. Poverty estimates are for 2023 in most places but 2018 for highly urbanised cities, and housing prices cover five BSP areas, not individual cities.
 - Simplified boundaries can place a point near a border in the neighbouring barangay.
 
+## Languages
+
+The site is in English, Filipino (`/fil/`) and Cebuano (`/ceb/`), switched with EN | FIL | CEB at the top of every page. The Filipino and Cebuano text is a first draft awaiting review by native speakers; see [Translations](CONTRIBUTING.md#translations).
+
 ## Contributing
 
 Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers the data and editorial rules, setup, and the checks to run. In short: cite the publisher for every new figure, show it at the level it is published, label anything modelled, and add a unit test for any parsing or matching logic.

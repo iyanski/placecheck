@@ -4,16 +4,22 @@ import { HeaderSearch, Shell } from './components/Shell';
 import { HomeRoute } from './pages/Home';
 import { PlacesRoute } from './pages/Places';
 import { TEXT_PAGES, NotFound } from './pages/TextPages';
+import { localeOf, stripLocale } from './i18n';
 
 export default function App() {
   const url = useLocation();
-  const path = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`;
+  const full = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`;
+  // Routes are matched without the language prefix: /fil/places/ is the Places route in Filipino.
+  const locale = localeOf(full);
+  const path = stripLocale(full);
   const isHome = path === '/' && !url.searchParams.has('q') && !url.searchParams.has('lat');
 
   // Old links used relative ./?q=… from any path; normalise trailing slashes for the router.
   useEffect(() => {
-    if (url.pathname !== path) history.replaceState(null, '', path + url.search + location.hash);
-  }, [url.pathname, path, url.search]);
+    if (url.pathname !== full) history.replaceState(null, '', full + url.search + location.hash);
+  }, [url.pathname, full, url.search]);
+
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
 
   // After in-app navigation, jump to an anchor (e.g. /about/#corrections) or move focus to the
   // main landmark so screen readers announce the new page instead of staying on the old link.
@@ -33,7 +39,7 @@ export default function App() {
   }
 
   return (
-    <Shell path={isHome || path !== '/' ? path : '/report/'} search={<HeaderSearch key={path} />}>
+    <Shell key={locale} path={isHome || path !== '/' ? path : '/report/'} search={<HeaderSearch key={path} />}>
       {page}
     </Shell>
   );

@@ -5,20 +5,24 @@ import { DATA_BASE } from '../lib/census';
 import { CW } from '../lib/crimewatch';
 import { googleEnabled } from '../lib/google';
 import { DEFAULT_DESCRIPTION, PAGE_META, useMeta } from '../lib/seo';
-import { ArrowLink, MonoTh, PageHero, StatusChip, TableWrap, Wrap, type Status } from '../components/ui';
+import { ArrowLink, MonoTh, Note, PageHero, StatusChip, TableWrap, Wrap, type Status } from '../components/ui';
+import { currentLocale, t } from '../i18n';
 
 function Page({ title, lede, toc, children }: { title: string; lede: ReactNode; toc: [string, string][]; children: ReactNode }) {
-  useMeta(Object.values(PAGE_META).find((m) => m.title === title) ?? { title, description: DEFAULT_DESCRIPTION });
+  const meta = Object.values(PAGE_META).find((m) => m.title === title);
+  useMeta({ title: t(title), description: t(meta?.description ?? DEFAULT_DESCRIPTION) });
   return (
     <>
-      <PageHero narrow title={title} lede={lede} />
+      <PageHero narrow title={t(title)} lede={typeof lede === 'string' ? t(lede) : lede} />
       <Wrap narrow className="py-12 max-md:py-8">
+        {/* The long reading pages are English for now; their headings and the site around them are translated. */}
+        {currentLocale() !== 'en' && <div className="mb-8"><Note>{t('The rest of this page is in English for now. Translations are welcome on GitHub.')}</Note></div>}
         <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_16rem] xl:grid-cols-[minmax(0,1fr)_18rem]">
-          <nav aria-label="On this page" className="font-sans-ed text-[14px] lg:order-2">
+          <nav aria-label={t('On this page')} className="font-sans-ed text-[14px] lg:order-2">
             <div className="border-y border-ed-rule py-4 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:border-b-0 lg:border-t-2 lg:border-t-ed-ink lg:pt-4">
-              <p className="m-0 mb-2 font-mono-ed text-[11px] uppercase tracking-[0.14em] text-ed-ink-2">On this page</p>
+              <p className="m-0 mb-2 font-mono-ed text-[11px] uppercase tracking-[0.14em] text-ed-ink-2">{t('On this page')}</p>
               <ol className="m-0 grid list-decimal grid-cols-2 gap-x-8 gap-y-1.5 pl-7 leading-snug marker:text-ed-ink-3 max-md:grid-cols-1 lg:grid-cols-1">
-                {toc.map(([id, label]) => <li key={id}><a href={`#${id}`} className="text-ed-navy underline-offset-2 hover:underline">{label}</a></li>)}
+                {toc.map(([id, label]) => <li key={id}><a href={`#${id}`} className="text-ed-navy underline-offset-2 hover:underline">{t(label)}</a></li>)}
               </ol>
             </div>
           </nav>
@@ -32,7 +36,7 @@ function Page({ title, lede, toc, children }: { title: string; lede: ReactNode; 
 function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-6">
-      <h2 id={`${id}-h`} className="mb-3 font-serif-ed text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ed-ink max-md:text-[20px]">{title}</h2>
+      <h2 id={`${id}-h`} className="mb-3 font-serif-ed text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ed-ink max-md:text-[20px]">{t(title)}</h2>
       <div className="flex flex-col gap-3 text-[17px] leading-relaxed text-ed-ink-2 [&_a]:text-ed-navy [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-ed-navy-2 [&_li]:ml-5 [&_ul]:list-disc [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-1.5 [&_strong]:font-semibold [&_strong]:text-ed-ink [&_code]:font-mono-ed [&_code]:text-[13px] [&_code]:break-all">{children}</div>
     </section>
   );
@@ -327,10 +331,10 @@ function Accessibility() {
 }
 
 export function NotFound() {
-  useMeta({ title: 'Page not found', description: DEFAULT_DESCRIPTION, noindex: true });
+  useMeta({ title: t('Page not found'), description: t(DEFAULT_DESCRIPTION), noindex: true });
   return (
-    <PageHero title="Page not found" lede="That address isn’t part of PlaceCheck.">
-      <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[15px]"><ArrowLink href="/">Go to the home page</ArrowLink><ArrowLink href="/places/">Browse places</ArrowLink></p>
+    <PageHero title={t('Page not found')} lede={t('That address isn’t part of PlaceCheck.')}>
+      <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[15px]"><ArrowLink href="/">{t('Go to the home page')}</ArrowLink><ArrowLink href="/places/">{t('Browse places')}</ArrowLink></p>
     </PageHero>
   );
 }

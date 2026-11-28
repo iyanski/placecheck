@@ -21,6 +21,18 @@ Thank you for helping people in the Philippines see what an area is like before 
 - **Follow the [BetterGov.PH design guidelines](https://bettergov.ph/design).** Use the `ed-*` colour tokens in `src/index.css` and the shared components in `src/components/ui.tsx`; don't add one-off colours. Map scales live in `src/components/ExploreMap.tsx`.
 - **Accessibility.** WCAG 2.2 AA is the target. Everything on a map is also listed in text, colour is never the only signal, controls work with a keyboard, and no page scrolls sideways at 375 px.
 
+## Translations
+
+PlaceCheck is in English, Filipino (`/fil/`) and Cebuano (`/ceb/`). English pages live at the root; the same page in another language has the language code in front of its path, so `/places/` is `/fil/places/` in Filipino.
+
+- **Interface text goes through `t()`** from `src/i18n`. The English sentence is the key: `t('Schools nearby')`, with placeholders for values, `t('within {d}', { d })`. For a sentence that holds a link or bold text, use `tr()` from `src/i18n/rich.tsx`. Never build a sentence by joining translated fragments, because word order differs between languages.
+- **Catalogs** are `src/i18n/fil.ts` and `src/i18n/ceb.ts`. A missing entry falls back to English, never to a blank. `src/lib/__tests__/i18n.test.ts` fails if a `t()` string has no translation, if a translation drops or adds a placeholder, or if a catalog entry is no longer used.
+- **Write internal links in English** (`<Link href="/places/">`). `Link` and `navigate` add the current language. Files such as `/data/pop2020/index.json` are left alone.
+- **Don't translate** place names, agency and dataset names (PSA, PSGC, Project NOAH, CrimeWatch), or figures.
+- **Native review.** The current Filipino and Cebuano text is a machine-assisted first draft. Corrections from native speakers are very welcome: open a pull request against the catalog, one language per pull request, and say which variety you write (for example, Cebuano as spoken in Cebu or Davao). The editorial rules above apply in every language.
+- The long reading pages (Methodology, Data sources, Open data, AI assistants, About, Privacy, Accessibility) translate their headings only for now, with a note that the rest is in English. The MCP server answers in English.
+- `npm run build` prerenders every page in all three languages, with `hreflang` links between them and every address in `sitemap.xml`.
+
 ## Getting set up
 
 ```sh

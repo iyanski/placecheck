@@ -2,6 +2,7 @@
 import { LOW_PRECISION_CV, type Poverty } from '../lib/poverty';
 import { fmt } from '../lib/format';
 import { MonoTh, Note, Stat, StatGrid, TableWrap, WarnFlag } from './ui';
+import { t } from '../i18n';
 
 const pct = (v: number | null | undefined) => (v == null ? '–' : `${v.toFixed(1)}%`);
 
@@ -12,16 +13,16 @@ export function PovertyStats({ p, place }: { p: Poverty; place: string }) {
   return (
     <>
       <StatGrid>
-        <Stat label={`Poverty incidence ${p.latest.year}`} value={pct(pi)} hint={lo != null && hi != null ? `90% range ${lo.toFixed(1)} to ${hi.toFixed(1)}%` : 'Share of people below the poverty line'}
-          extra={cv != null && cv > LOW_PRECISION_CV ? <div className="mt-2"><WarnFlag title={`Coefficient of variation ${cv.toFixed(1)}%`}>Low precision</WarnFlag></div> : undefined} />
-        <Stat label={`Change since ${first.year}`} value={change == null ? '–' : `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toFixed(1)} pts`}
-          hint={change == null ? 'One year published so far' : `${pct(first.est[0])} in ${first.year}`} />
-        <Stat label="Less poor than" value={`${Math.floor(p.lessPoorThan * 100)}%`} hint={`of ${fmt.format(p.peers)} cities and municipalities in ${p.latest.year}`} />
+        <Stat label={t('Poverty incidence {year}', { year: p.latest.year })} value={pct(pi)} hint={lo != null && hi != null ? t('90% range {lo} to {hi}%', { lo: lo.toFixed(1), hi: hi.toFixed(1) }) : t('Share of people below the poverty line')}
+          extra={cv != null && cv > LOW_PRECISION_CV ? <div className="mt-2"><WarnFlag title={t('Coefficient of variation {cv}%', { cv: cv.toFixed(1) })}>{t('Low precision')}</WarnFlag></div> : undefined} />
+        <Stat label={t('Change since {year}', { year: first.year })} value={change == null ? '–' : t('{v} pts', { v: `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toFixed(1)}` })}
+          hint={change == null ? t('One year published so far') : t('{v} in {year}', { v: pct(first.est[0]), year: first.year })} />
+        <Stat label={t('Less poor than')} value={`${Math.floor(p.lessPoorThan * 100)}%`} hint={t('of {n} cities and municipalities in {year}', { n: fmt.format(p.peers), year: p.latest.year })} />
       </StatGrid>
       <TableWrap>
         <table className="w-full max-w-xl border-collapse text-[15px]">
-          <caption className="visually-hidden">Poverty incidence in {place} by year</caption>
-          <thead className="border-b border-ed-ink"><tr><MonoTh>Year</MonoTh><MonoTh right>Incidence</MonoTh><MonoTh right>90% range</MonoTh><MonoTh right>CV</MonoTh></tr></thead>
+          <caption className="visually-hidden">{t('Poverty incidence in {place} by year', { place })}</caption>
+          <thead className="border-b border-ed-ink"><tr><MonoTh>{t('Year')}</MonoTh><MonoTh right>{t('Incidence')}</MonoTh><MonoTh right>{t('90% range')}</MonoTh><MonoTh right>CV</MonoTh></tr></thead>
           <tbody>
             {[...p.series].reverse().map(({ year, est: [v, c, l, h] }) => (
               <tr key={year} className="border-b border-ed-rule">
@@ -34,8 +35,8 @@ export function PovertyStats({ p, place }: { p: Poverty; place: string }) {
           </tbody>
         </table>
       </TableWrap>
-      {p.hucOnly2018 && <Note>PSA’s 2021 and 2023 releases leave out highly urbanised cities, so 2018 is the latest published figure for {place}.</Note>}
-      {p.fromDistricts && <Note>PSA publishes Manila by district. This is the average of the district estimates, weighted by 2020 census population, so it has no CV of its own.</Note>}
+      {p.hucOnly2018 && <Note>{t('PSA’s 2021 and 2023 releases leave out highly urbanised cities, so 2018 is the latest published figure for {place}.', { place })}</Note>}
+      {p.fromDistricts && <Note>{t('PSA publishes Manila by district. This is the average of the district estimates, weighted by 2020 census population, so it has no CV of its own.')}</Note>}
     </>
   );
 }

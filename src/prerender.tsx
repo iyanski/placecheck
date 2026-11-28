@@ -12,9 +12,11 @@ import { FACILITY_LEDE, FacilityStats } from './components/FacilityStats';
 import type { FacilityView } from './lib/facilities';
 import { CENSUS_SRC, HEALTH_SRC, OSM_SRC } from './lib/sources';
 import { Link } from './lib/router';
+import { t } from './i18n';
 
 export { facilityView } from './lib/facilities';
-export { DEFAULT_DESCRIPTION, PAGE_META, SITE_NAME, SITE_TAGLINE, fullTitle, placeMeta } from './lib/seo';
+export { DEFAULT_DESCRIPTION, PAGE_META, SITE_NAME, SITE_TAGLINE, fullTitle, pageMeta, placeMeta } from './lib/seo';
+export { LOCALES, LOCALE_INFO, stripLocale, t, withLocale } from './i18n';
 
 /** Renders the whole app for the URL the caller has put in globalThis.location. */
 export const renderApp = () => renderToString(<App />);
@@ -49,7 +51,7 @@ export function renderPlace(v: PlaceView) {
   return renderToString(
     <Shell path={v.path} search={<HeaderSearch />}>
       <PageHero title={v.title} lede={v.lede} crumbs={v.crumbs.length > 0 && (
-        <nav aria-label="Breadcrumb" className="mb-4 font-sans-ed text-[13px] text-ed-ink-3">
+        <nav aria-label={t('Breadcrumb')} className="mb-4 font-sans-ed text-[13px] text-ed-ink-3">
           <ol className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0">
             {v.crumbs.map((c, i) => (
               <li key={c.href} className="inline-flex items-center gap-2">
@@ -62,7 +64,7 @@ export function renderPlace(v: PlaceView) {
       )} />
       <Wrap className="flex flex-col gap-14 py-12 max-md:gap-10 max-md:py-8">
         {v.facilities && (
-          <Section id="amenities" title="Schools, health and amenities" status="live" meta="OpenStreetMap and UP WebGIS, 2026" sources={[OSM_SRC, HEALTH_SRC, CENSUS_SRC]} lede={FACILITY_LEDE}>
+          <Section id="amenities" title={t('Schools, health and amenities')} status="live" meta={t('OpenStreetMap and UP WebGIS, 2026')} sources={[OSM_SRC, HEALTH_SRC, CENSUS_SRC]} lede={t(FACILITY_LEDE)}>
             <FacilityStats v={v.facilities} />
           </Section>
         )}
@@ -71,14 +73,14 @@ export function renderPlace(v: PlaceView) {
           <TableWrap>
             <table className="w-full border-collapse text-[15px]">
               <thead className="border-b border-ed-ink">
-                <tr><MonoTh>Name</MonoTh>{pop && <MonoTh right>Population (2020)</MonoTh>}{bgys && <MonoTh right>Barangays</MonoTh>}</tr>
+                <tr><MonoTh>{t('Name')}</MonoTh>{pop && <MonoTh right>{t('Population (2020)')}</MonoTh>}{bgys && <MonoTh right>{t('Barangays')}</MonoTh>}</tr>
               </thead>
               <tbody>
                 {v.rows.map((r) => (
                   <tr key={r.href ?? r.name} className="border-b border-ed-rule">
                     <td className="py-2.5 pr-4">
                       {r.href ? <Link href={r.href} className="text-ed-navy underline underline-offset-2">{r.name}</Link> : r.name}
-                      {r.kind && <span className="ml-2 font-mono-ed text-[11px] uppercase tracking-[0.1em] text-ed-ink-3">{r.kind}</span>}
+                      {r.kind && <span className="ml-2 font-mono-ed text-[11px] uppercase tracking-[0.1em] text-ed-ink-3">{t(r.kind)}</span>}
                     </td>
                     {pop && <td className="py-2.5 text-right tabular-nums">{num(r.population)}</td>}
                     {bgys && <td className="py-2.5 text-right tabular-nums">{num(r.barangays)}</td>}

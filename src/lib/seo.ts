@@ -4,6 +4,7 @@
 // scripts/build-seo.mjs writes a real HTML file per route at build time, so crawlers, AI answer
 // engines and link previews (which mostly don't run JavaScript) see the same metadata and content.
 import { useEffect } from 'react';
+import { t } from '../i18n';
 
 export const SITE_NAME = 'PlaceCheck';
 export const SITE_TAGLINE = 'Area reports for any address in the Philippines';
@@ -14,7 +15,7 @@ export type Meta = { title: string; description: string; noindex?: boolean };
 
 /** Fixed pages. Titles here are the page's own name; useMeta adds " · PlaceCheck". */
 export const PAGE_META: Record<string, Meta> = {
-  '/': { title: `${SITE_NAME} · ${SITE_TAGLINE}`, description: DEFAULT_DESCRIPTION },
+  '/': { title: 'PlaceCheck · Area reports for any address in the Philippines', description: DEFAULT_DESCRIPTION },
   '/places/': { title: 'Places directory', description: 'Every region, province, city, municipality and barangay in the Philippines, by PSGC code, with 2020 census population. Pick a barangay for its area report.' },
   '/methodology/': { title: 'Methodology', description: 'How PlaceCheck turns an address into an area report: hazard lookups, census joins, nearby places, the noise estimate, and the limits of each.' },
   '/sources/': { title: 'Data sources', description: 'Every dataset behind PlaceCheck (Project NOAH, PSA census, PSGC, OpenStreetMap, CrimeWatch), who publishes it and the level it is published at.' },
@@ -25,13 +26,19 @@ export const PAGE_META: Record<string, Meta> = {
   '/accessibility/': { title: 'Accessibility', description: 'PlaceCheck aims to meet WCAG 2.2 level AA. What we test, known issues, and how to report a problem.' },
 };
 
-export const fullTitle = (t: string) => (t.includes(SITE_NAME) ? t : `${t} · ${SITE_NAME}`);
+export const fullTitle = (s: string) => (s.includes(SITE_NAME) ? s : `${s} · ${SITE_NAME}`);
 
 function setMeta(attr: 'name' | 'property', key: string, value: string) {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
   if (!el) { el = document.createElement('meta'); el.setAttribute(attr, key); document.head.append(el); }
   el.content = value;
 }
+
+/** A fixed page's title and description in the current language. */
+export const pageMeta = (path: string): Meta => {
+  const m = PAGE_META[path];
+  return { ...m, title: t(m.title), description: t(m.description) };
+};
 
 /** Keeps <head> in step with the current page after client-side navigation. */
 export function useMeta(meta: Meta | null) {
@@ -56,11 +63,11 @@ export function useMeta(meta: Meta | null) {
 /** Region, province or city directory page. `within` is the parent area's name, if any. */
 export const placeMeta = (name: string, within?: string): Meta => ({
   title: within ? `${name}, ${within}` : name,
-  description: `${name}${within ? `, ${within}` : ''}: schools, transport and amenities in an area report for every barangay, with 2020 census population, poverty incidence, flood and landslide hazard and regional crime context.`,
+  description: t('{place}: schools, transport and amenities in an area report for every barangay, with 2020 census population, poverty incidence, flood and landslide hazard and regional crime context.', { place: within ? `${name}, ${within}` : name }),
 });
 
 /** Area report for a point. */
 export const reportMeta = (label: string): Meta => ({
-  title: `${label.split(',')[0]} area report`,
-  description: `Schools, transport and amenities near ${/philippines/i.test(label) ? label : `${label}, Philippines`}, with population, flood, landslide and storm surge hazard, from open data.`,
+  title: t('{place} area report', { place: label.split(',')[0] }),
+  description: t('Schools, transport and amenities near {place}, with population, flood, landslide and storm surge hazard, from open data.', { place: /philippines/i.test(label) ? label : `${label}, Philippines` }),
 });
