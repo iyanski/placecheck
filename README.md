@@ -239,14 +239,21 @@ PlaceCheck is also a [Model Context Protocol](https://modelcontextprotocol.io) s
 
 Every tool is read-only. Responses are compact JSON with the year, unit, source and caveats beside each figure; no geometry.
 
-**Connect a client** (replace the origin with the deployment's):
+### Use it
 
-```bash
-claude mcp add --transport http placecheck https://placecheck.example/mcp   # Claude Code
-npx @modelcontextprotocol/inspector                                         # browse the tools
-```
+The public server is **`https://placecheck.bettergov.ph/mcp`**: free, no account or key, read-only. A step-by-step guide for non-developers is on the site at [placecheck.bettergov.ph/ai/](https://placecheck.bettergov.ph/ai/).
 
-In Claude (web or desktop), add a custom connector with the same URL. For a local stdio server, run `npm run mcp:stdio` from the repo root.
+| Client | How to connect |
+|---|---|
+| Claude (web, desktop, mobile) | Settings → Connectors → *Add custom connector*, then paste the URL |
+| Claude Code | `claude mcp add --transport http placecheck https://placecheck.bettergov.ph/mcp` |
+| ChatGPT | Add a custom connector with the URL (plans that allow connectors) |
+| Cursor, VS Code, other editors | Add `{ "mcpServers": { "placecheck": { "url": "https://placecheck.bettergov.ph/mcp" } } }` to the editor's MCP config |
+| MCP Inspector | `npx @modelcontextprotocol/inspector`, then connect to the URL with the Streamable HTTP transport |
+
+Then ask things like “We're thinking of renting near Ayala Center Cebu: what schools and transport are nearby, and does it flood?” or “Compare Marikina and Pasig for a young family.” A plain `GET /mcp` returns a short JSON description of the server.
+
+For a local server, `npm run mcp:dev` serves Streamable HTTP at `http://localhost:8787/mcp`, and `npm run mcp:stdio` runs it over stdio for desktop clients (run from the repo root).
 
 **How it is built.** `mcp/server.ts` registers the tools on top of `src/lib` (the site's own boundary, hazard, OSM, census, poverty, housing and CrimeWatch code). `mcp/data.ts` points the shared fetch helper at a copy of `public/data` on disk, so the function never fetches its own site. `scripts/build-vercel.mjs` bundles the server with esbuild into `.vercel/output/functions/mcp.func` and copies `dist/` to `.vercel/output/static`; Vercel deploys that folder as is (Build Output API v3). Bundling is deliberate: Vercel compiles `api/*.ts` file by file, and the extensionless ESM imports in `src/lib` don't resolve under Node at runtime.
 

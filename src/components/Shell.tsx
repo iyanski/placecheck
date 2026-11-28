@@ -13,6 +13,7 @@ const PRIMARY = [
 ];
 const UTILITY = [
   { href: '/sources/', label: 'Data sources' },
+  { href: '/ai/', label: 'AI assistants' },
   { href: '/accessibility/', label: 'Accessibility' },
   { href: '/privacy/', label: 'Privacy' },
   { href: '/about/', label: 'About' },
@@ -118,7 +119,7 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
               </div>
             </div>
             <FooterCol title="Explore" links={[{ href: '/', label: 'Check an address' }, { href: '/places/', label: 'Places directory' }]} />
-            <FooterCol title="Data" links={[{ href: '/data/', label: 'Open data and downloads' }, { href: '/sources/', label: 'Data sources' }, { href: '/data/#api', label: 'Static JSON paths' }]} />
+            <FooterCol title="Data" links={[{ href: '/data/', label: 'Open data and downloads' }, { href: '/sources/', label: 'Data sources' }, { href: '/data/#api', label: 'Static JSON paths' }, { href: '/ai/', label: 'Use with AI assistants' }]} />
             <FooterCol title="Understand" links={[{ href: '/methodology/', label: 'Methodology' }, { href: '/methodology/#tags', label: 'Reading the tags' }, { href: '/methodology/#limits', label: 'Known limitations' }]} />
             <FooterCol title="About" links={[
               { href: '/about/', label: 'About PlaceCheck' }, { href: '/privacy/', label: 'Privacy' }, { href: '/accessibility/', label: 'Accessibility' },

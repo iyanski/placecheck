@@ -117,7 +117,7 @@ try {
   }] }, app('/'));
 
   // Text pages, rendered by the app itself.
-  for (const p of ['/methodology/', '/sources/', '/about/', '/privacy/', '/accessibility/']) emit(p, meta(p), app(p));
+  for (const p of ['/methodology/', '/sources/', '/ai/', '/about/', '/privacy/', '/accessibility/']) emit(p, meta(p), app(p));
   emit('/data/', { ...meta('/data/'), jsonld: [{
     '@type': 'Dataset',
     name: 'Philippines 2020 census population by barangay (JSON)',
@@ -236,6 +236,7 @@ PlaceCheck is an independent, open-source civic-tech project. It is not a govern
 - [Area report](${abs('/?q=Poblacion%2C%20Davao%20City')}): any address or coordinates, e.g. ${abs('/?lat=10.3157&lon=123.8854')}
 - [Methodology](${abs('/methodology/')}): how each figure is made and its limits
 - [Data sources](${abs('/sources/')}): every dataset, its publisher and coverage
+- [Use with AI assistants](${abs('/ai/')}): connect an MCP client to PlaceCheck
 - [About](${abs('/about/')})
 
 ## Open data
@@ -247,7 +248,7 @@ PlaceCheck is an independent, open-source civic-tech project. It is not a govern
 ${process.env.PLACECHECK_MCP ? `
 ## MCP server
 
-- ${abs('/mcp')}: Model Context Protocol server (Streamable HTTP, no sign-in) with tools to geocode an address, get an area report for a point, search places by name, and profile any region, province, city, municipality or barangay by PSGC code
+- ${abs('/mcp')} ([how to connect](${abs('/ai/')})): Model Context Protocol server (Streamable HTTP, no sign-in) with tools to geocode an address, get an area report for a point, search places by name, and profile any region, province, city, municipality or barangay by PSGC code
 ` : ''}`);
 
 console.log(`build-seo: ${pages.length} pages prerendered${SITE ? `, sitemap.xml with ${pages.length} URLs` : ''}; robots.txt, llms.txt and 404.html written`);

@@ -1,4 +1,4 @@
-// Static content pages: Methodology, Data sources, Open data, About, Privacy, Accessibility.
+// Static content pages: Methodology, Data sources, Open data, AI assistants (MCP), About, Privacy, Accessibility.
 import type { ComponentType, ReactNode } from 'react';
 import { Link } from '../lib/router';
 import { DATA_BASE } from '../lib/census';
@@ -176,6 +176,82 @@ function OpenData() {
   );
 }
 
+// ---- AI assistants (MCP) -----------------------------------------------------------------
+
+const TOOLS: [string, string][] = [
+  ['get_area_report', 'Everything for one address or point: schools, amenities and transport within 1 km, a noise estimate, the barangay’s 2020 census, city poverty, BSP housing prices, facility counts for the city, Project NOAH hazards at the exact point and regional crime.'],
+  ['geocode_address', 'Turns an address, landmark or pasted coordinates into map points, with how precisely each one pins the address.'],
+  ['search_places', 'Finds regions, provinces, cities, municipalities and barangays by name and returns their PSGC codes. “San Isidro, Nueva Ecija” narrows by province; “Lahug, Cebu City” finds a barangay.'],
+  ['get_place_profile', 'Area-wide figures for any PSGC code, from region down to barangay: population and ages, poverty, housing prices, facilities per 10,000 people compared with the province and the country, and regional crime.'],
+  ['list_barangays', 'Every barangay in a city or municipality with its 2020 population and median age.'],
+  ['list_sources', 'Where each figure comes from, its licence, and what the data can’t tell you.'],
+];
+
+const Code = ({ children }: { children: string }) => (
+  <pre className="m-0 overflow-x-auto border border-ed-rule bg-ed-paper-2 px-4 py-3 font-mono-ed text-[13px] leading-relaxed text-ed-ink"><code className="!break-normal">{children}</code></pre>
+);
+
+function Assistants() {
+  const url = `${location.origin}/mcp`;
+  return (
+    <Page title="Use with AI assistants" lede="Ask Claude, ChatGPT or any assistant that supports MCP what it’s like to live somewhere, and it can answer from PlaceCheck’s open data, with every figure’s source."
+      toc={[['connect', 'Connect your assistant'], ['ask', 'What to ask'], ['tools', 'What it can look up'], ['limits', 'Limits and fair use'], ['privacy', 'Privacy'], ['self-host', 'Run your own']]}>
+      <Part id="connect" title="Connect your assistant">
+        <p>PlaceCheck runs a <Ext href="https://modelcontextprotocol.io">Model Context Protocol</Ext> (MCP) server. It is free, needs no account or key, and only reads data. The server address is:</p>
+        <Code>{url}</Code>
+        <ul>
+          <li><strong>Claude</strong> (web, desktop or mobile): open Settings, then Connectors, choose <em>Add custom connector</em>, name it PlaceCheck and paste the address above.</li>
+          <li><strong>Claude Code</strong>: run this in a terminal.</li>
+        </ul>
+        <Code>{`claude mcp add --transport http placecheck ${url}`}</Code>
+        <ul>
+          <li><strong>ChatGPT</strong>: in a plan that allows custom connectors, add a connector with the address above.</li>
+          <li><strong>Cursor, VS Code and other editors</strong>: add it to the editor’s MCP settings file.</li>
+        </ul>
+        <Code>{JSON.stringify({ mcpServers: { placecheck: { url } } }, null, 2)}</Code>
+        <p>Menu names change between app versions; any client that connects to remote MCP servers over “Streamable HTTP” works. To browse the tools yourself, run <code className="!break-normal whitespace-nowrap">npx @modelcontextprotocol/inspector</code> and connect to the address above.</p>
+      </Part>
+      <Part id="ask" title="What to ask">
+        <ul>
+          <li>“We’re thinking of renting near Ayala Center Cebu. What schools and transport are nearby, and does it flood?”</li>
+          <li>“Compare Marikina and Pasig for a young family: poverty, house prices and flood risk.”</li>
+          <li>“Which barangays in Lapu-Lapu have the most people, and what’s the median age?”</li>
+          <li>“Is 14.6507, 121.1029 in a landslide or storm surge area?”</li>
+        </ul>
+        <p>The assistant decides which tools to call. Answers are only as good as the open data behind them, so ask it to cite the sources and caveats it gets back.</p>
+      </Part>
+      <Part id="tools" title="What it can look up">
+        <TableWrap>
+          <table className="w-full min-w-[520px] border-collapse text-[14px]">
+            <thead className="border-b border-ed-ink"><tr><MonoTh>Tool</MonoTh><MonoTh>What it returns</MonoTh></tr></thead>
+            <tbody>
+              {TOOLS.map(([name, what]) => (
+                <tr key={name} className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code className="!break-normal whitespace-nowrap">{name}</code></td><td className="py-2.5">{what}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+        <p>The figures are the same as on this site: they come from the same code and the same <Link href="/sources/">sources</Link>, with each figure’s year, unit and caveats alongside it.</p>
+      </Part>
+      <Part id="limits" title="Limits and fair use">
+        <ul>
+          <li>Crime figures stop at the region, because that is all the PNP publishes as open data.</li>
+          <li>OpenStreetMap coverage is thorough in big cities and patchy elsewhere, so a short list can mean unmapped, not absent.</li>
+          <li>Address search uses OpenStreetMap’s free Nominatim service, which is shared and rate-limited to about one search a second, and it sometimes picks the wrong place for a landmark name. Coordinates or a full address with the city work best.</li>
+          <li>An area report takes one to three seconds. Please don’t script bulk lookups; the <Link href="/data/">open data files</Link> are better for that.</li>
+        </ul>
+        <p>See the <Link href="/methodology/">methodology</Link> for how each figure is made.</p>
+      </Part>
+      <Part id="privacy" title="Privacy">
+        <p>The server keeps no accounts and doesn’t store what you ask. To place an address on the map it sends the address text to the geocoder (OpenStreetMap Nominatim), as the site does when you search. Your assistant’s provider sees your conversation under its own terms. More on the <Link href="/privacy/">privacy page</Link>.</p>
+      </Part>
+      <Part id="self-host" title="Run your own">
+        <p>The server is open source (MIT), in the <Ext href="https://github.com/iyanski/placecheck#mcp-server">PlaceCheck repository</Ext>. <code className="!break-normal whitespace-nowrap">npm run mcp:dev</code> starts it locally, <code className="!break-normal whitespace-nowrap">npm run mcp:stdio</code> runs it for desktop clients, and <code className="!break-normal whitespace-nowrap">npm run build:vercel</code> builds the site and the server for Vercel.</p>
+      </Part>
+    </Page>
+  );
+}
+
 // ---- About, Privacy, Accessibility -----------------------------------------------------------
 
 function About() {
@@ -257,6 +333,7 @@ export const TEXT_PAGES: Record<string, ComponentType> = {
   '/methodology/': Methodology,
   '/sources/': Sources,
   '/data/': OpenData,
+  '/ai/': Assistants,
   '/about/': About,
   '/privacy/': Privacy,
   '/accessibility/': Accessibility,

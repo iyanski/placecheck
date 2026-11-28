@@ -41,7 +41,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse): Prom
   if (req.method === 'GET') {
     // No server-initiated stream in stateless mode. A plain browser visit gets a short description.
     if (String(req.headers.accept ?? '').includes('text/event-stream')) return send(res, 405, rpcError(-32000, 'Method not allowed: this server is stateless, POST JSON-RPC requests.'), { allow: 'POST, OPTIONS' });
-    return send(res, 200, { name: 'placecheck', version: VERSION, transport: 'streamable-http', endpoint: 'POST this URL with MCP JSON-RPC', docs: 'https://github.com/iyanski/placecheck#mcp-server' });
+    return send(res, 200, { name: 'placecheck', version: VERSION, transport: 'streamable-http', endpoint: 'POST this URL with MCP JSON-RPC', docs: 'https://placecheck.bettergov.ph/ai/', source: 'https://github.com/iyanski/placecheck#mcp-server' });
   }
   if (req.method !== 'POST') return send(res, 405, rpcError(-32000, 'Method not allowed'), { allow: 'GET, POST, OPTIONS' });
 
