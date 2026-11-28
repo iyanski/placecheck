@@ -26,7 +26,8 @@ const POP = join(ROOT, 'public/data/pop2020');
 if (!existsSync(join(DIST, 'index.html'))) { console.error('build-seo: dist/index.html not found; run vite build first'); process.exit(1); }
 
 const env = loadEnv('production', ROOT, '');
-const SITE = (process.env.SITE_URL || env.SITE_URL || env.VITE_SITE_URL || '').replace(/\/+$/, '');
+// The production origin is the default; set SITE_URL to build for another host.
+const SITE = (process.env.SITE_URL || env.SITE_URL || env.VITE_SITE_URL || 'https://placecheck.bettergov.ph').replace(/\/+$/, '');
 if (!SITE) console.warn('build-seo: SITE_URL is not set, so canonical links, og:url, absolute og:image and sitemap.xml are skipped. Set SITE_URL (or VITE_SITE_URL in .env) to the public origin.');
 const abs = (p) => (SITE ? SITE + p : p);
 const today = new Date().toISOString().slice(0, 10);
