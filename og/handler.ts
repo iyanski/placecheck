@@ -1,4 +1,5 @@
-// /og/home.png and /og/places/{region}[/{province}[/{city}]].png -> a 1200x630 share image.
+// /og/places/{region}[/{province}[/{city}]].png (and /og/home.png locally; on Vercel that one is a
+// static file drawn at build time) -> a 1200x630 share image.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homeCard, placeCard, resolvePlace, type OgData } from './card';
 import { renderPng, type Assets } from './render';

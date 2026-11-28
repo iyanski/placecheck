@@ -56,12 +56,12 @@ writeFileSync(join(FUNC, 'package.json'), '{ "type": "commonjs" }\n');
 cpSync(join(ROOT, 'public/data'), join(FUNC, 'data'), { recursive: true });
 if (!existsSync(join(FUNC, 'data/places/index.json'))) throw new Error('public/data/places/index.json is missing: run npm run data -- places');
 
-const vcConfig = (memory) => JSON.stringify({
+const vcConfig = (memory, streaming = true) => JSON.stringify({
   runtime: 'nodejs22.x',
   handler: 'index.js',
   launcherType: 'Nodejs',
   shouldAddHelpers: false,
-  supportsResponseStreaming: true,
+  supportsResponseStreaming: streaming,
   maxDuration: 60,
   memory,
 }, null, 2);
@@ -90,14 +90,24 @@ mkdirSync(join(OG, 'data/map'), { recursive: true });
 mkdirSync(join(OG, 'data/places'), { recursive: true });
 for (const f of ['map/places.json', 'map/facilities.json', 'places/index.json']) if (existsSync(join(ROOT, 'public/data', f))) cpSync(join(ROOT, 'public/data', f), join(OG, 'data', f));
 writeFileSync(join(OG, 'shapes.json'), JSON.stringify(await ogShapes(join(ROOT, 'data/raw'))));
-writeFileSync(join(OG, '.vc-config.json'), vcConfig(1024));
+// Buffered responses, so Vercel's CDN can keep them (the cards are small and never streamed).
+writeFileSync(join(OG, '.vc-config.json'), vcConfig(1024, false));
+
+// The home card is the same for every page that isn't a place, so draw it now and serve it as a
+// static file: no cold start for the link most people share.
+if (!skipSite) {
+  const r = spawnSync('npx', ['tsx', 'og/preview.ts', 'home'], { cwd: ROOT, env, stdio: 'inherit' });
+  if (r.status !== 0) process.exit(r.status ?? 1);
+  mkdirSync(join(OUT, 'static/og'), { recursive: true });
+  cpSync(join(ROOT, 'og-preview/home.png'), join(OUT, 'static/og/home.png'));
+}
 
 writeFileSync(join(OUT, 'config.json'), JSON.stringify({
   version: 3,
   routes: [
     { src: '^/data/(.*)$', headers: { 'cache-control': 'public, max-age=3600', 'access-control-allow-origin': '*' }, continue: true },
     { src: '^/mcp/?$', dest: '/mcp' },
-    { src: '^/og/(home|places(?:/\\d{10}){1,3})\\.png$', dest: '/og?p=$1' },
+    { src: '^/og/(places(?:/\\d{10}){1,3})\\.png$', dest: '/og?p=$1' },
     { handle: 'filesystem' },
     { handle: 'error' },
     { status: 404, src: '^/.*$', dest: '/404.html' },

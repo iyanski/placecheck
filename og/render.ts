@@ -11,6 +11,6 @@ export async function renderPng(el: unknown, a: Assets): Promise<Uint8Array> {
   ready ??= initWasm(a.wasm);
   await ready;
   const svg = await satori(el as Parameters<typeof satori>[0], { width: OG_W, height: OG_H, fonts: a.fonts });
-  // Drawn at twice the size so text and the logo stay sharp on high-density screens.
-  return new Resvg(svg, { fitTo: { mode: 'width', value: OG_W * 2 } }).render().asPng();
+  // 1200x630, the size Facebook, X and LinkedIn ask for: about half the bytes and time of 2x.
+  return new Resvg(svg, { fitTo: { mode: 'width', value: OG_W } }).render().asPng();
 }
