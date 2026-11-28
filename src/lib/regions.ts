@@ -39,7 +39,10 @@ const META: Record<string, { code: string; short: string; group: IslandGroup }> 
   19: { code: 'BARMM', short: 'Bangsamoro', group: 'mindanao' },
 };
 /** Order within each island group: roughly north to south, as people know them. */
-const ORDER = ['13', '14', '01', '02', '03', '04', '17', '05', '06', '18', '07', '08', '09', '10', '11', '12', '16', '19'];
+export const ORDER = ['13', '14', '01', '02', '03', '04', '17', '05', '06', '18', '07', '08', '09', '10', '11', '12', '16', '19'];
+
+/** Sort key for a region PSGC in north-to-south order (unknown codes last). */
+export const geoRank = (psgc: string) => { const i = ORDER.indexOf(psgc.slice(0, 2)); return i < 0 ? ORDER.length : i; };
 
 export type RegionCard = {
   psgc: string;
@@ -82,7 +85,7 @@ export function summarize(tree: HierRegion[], doc?: TownPop): DirectorySummary {
       municipalities: towns.filter((t) => t.kind !== 'City').length,
       population: add(towns.map((t) => pop(t.psgc))),
     };
-  }).sort((a, b) => ORDER.indexOf(a.psgc.slice(0, 2)) - ORDER.indexOf(b.psgc.slice(0, 2)));
+  }).sort((a, b) => geoRank(a.psgc) - geoRank(b.psgc));
   return {
     regions: cards,
     totals: {

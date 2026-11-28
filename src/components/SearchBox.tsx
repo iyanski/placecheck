@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { Place } from '../lib/geocode';
 import { googleEnabled, resolve, suggest, type Suggestion } from '../lib/google';
+import { t } from '../i18n';
 
 type Props = {
   big: boolean;
@@ -75,7 +76,7 @@ export function SearchBox({ big, tone = 'paper', value, busy, onChange, onSubmit
 
   return (
     <form onSubmit={submit} role="search" className={`flex w-full ${big ? 'max-w-3xl flex-col gap-2 sm:flex-row' : 'max-w-xl gap-0'}`}>
-      <label htmlFor={id} className="visually-hidden">Address, barangay or coordinates</label>
+      <label htmlFor={id} className="visually-hidden">{t('Address, barangay or coordinates')}</label>
       <div className={`relative min-w-0 ${big ? 'w-full sm:flex-1' : 'flex-1'}`}>
         <input
           id={id} value={value} autoComplete="off" spellCheck={false}
@@ -85,11 +86,11 @@ export function SearchBox({ big, tone = 'paper', value, busy, onChange, onSubmit
           onKeyDown={onKey}
           onFocus={() => items.length && setOpen(true)}
           onBlur={() => setTimeout(close, 120)}
-          placeholder={big ? 'Try: Session Road, Baguio' : 'Try: Poblacion, Davao City'}
+          placeholder={big ? t('Try: {place}', { place: 'Session Road, Baguio' }) : t('Try: {place}', { place: 'Poblacion, Davao City' })}
           className={`w-full border ${navy ? 'border-white focus:outline-white' : 'border-ed-ink focus:outline-ed-navy'} bg-ed-paper px-4 font-sans-ed text-ed-ink placeholder:italic placeholder:text-ed-ink-3 focus:outline-2 ${h}`}
         />
         <div hidden={!showList} className="absolute inset-x-0 top-full z-30 border border-t-0 border-ed-ink bg-ed-paper shadow-[0_8px_24px_rgba(12,27,51,0.12)]">
-          <ul id={listId} role="listbox" aria-label="Suggested places" className="m-0 list-none p-0">
+          <ul id={listId} role="listbox" aria-label={t('Suggested places')} className="m-0 list-none p-0">
             {items.map((s, i) => (
               <li
                 key={s.id} id={`${id}-o${i}`} role="option" aria-selected={i === active}
@@ -108,7 +109,7 @@ export function SearchBox({ big, tone = 'paper', value, busy, onChange, onSubmit
       </div>
       <button type="submit" disabled={busy || picking}
         className={`shrink-0 px-6 font-sans-ed font-semibold disabled:opacity-60 ${navy ? 'border border-white bg-ed-navy-ink text-white hover:bg-ed-ink' : 'bg-ed-navy text-white hover:bg-ed-navy-2'} ${h}`}>
-        {busy || picking ? 'Searching…' : big ? 'Check this place' : 'Check'}
+        {busy || picking ? t('Searching…') : big ? t('Check this place') : t('Check')}
       </button>
     </form>
   );

@@ -10,7 +10,9 @@ import { povertyFor, type Poverty } from '../lib/poverty';
 import { housingFor, type Housing } from '../lib/housing';
 import { HOUSING_LEDE, HousingStats } from '../components/HousingStats';
 import { POVERTY_LEDE, PovertyStats } from '../components/PovertyStats';
-import { PAGE_META, placeMeta, useMeta } from '../lib/seo';
+import { pageMeta, placeMeta, useMeta } from '../lib/seo';
+import { currentLocale, t } from '../i18n';
+import { tr } from '../i18n/rich';
 import { Link } from '../lib/router';
 import { placesUrl, reportUrl } from '../lib/urls';
 import { BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
@@ -37,8 +39,9 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loadable<T> {
 }
 
 const KIND: Record<string, string> = { Reg: 'Region', Prov: 'Province', Dist: 'District', City: 'City', Mun: 'Municipality', SubMun: 'Sub-municipality', Bgy: 'Barangay' };
-const kindOf = (a: DirEntry) => KIND[a.kind] ?? a.kind;
-const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+const kindOf = (a: DirEntry) => t(KIND[a.kind] ?? a.kind);
+/** English ordinal; other languages show the plain number. */
+const ordinal = (n: number) => (currentLocale() === 'en' ? `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}` : String(n));
 
 export function PlacesRoute({ path }: { path: string }) {
   const codes = path.split('/').filter(Boolean).slice(1);
@@ -49,20 +52,20 @@ export function PlacesRoute({ path }: { path: string }) {
 
 function NotFoundPlace() {
   return (
-    <PageHero title="Place not found" lede="Directory addresses use 10-digit PSGC codes, like /places/0700000000/.">
-      <p className="mt-6"><ArrowLink href="/places/">Browse all places</ArrowLink></p>
+    <PageHero title={t('Place not found')} lede={t('Directory addresses use 10-digit PSGC codes, like /places/0700000000/.')}>
+      <p className="mt-6"><ArrowLink href="/places/">{t('Browse all places')}</ArrowLink></p>
     </PageHero>
   );
 }
 
 function Crumbs({ chain, upto }: { chain: Partial<AreaChain>; upto: number }) {
   const items = [
-    { name: 'Places', href: '/places/' },
+    { name: t('Places'), href: '/places/' },
     chain.region && { name: chain.region.name, href: placesUrl(chain.region.psgc) },
     chain.province && { name: chain.province.name, href: placesUrl(chain.region?.psgc, chain.province.psgc) },
   ].filter((x): x is { name: string; href: string } => Boolean(x)).slice(0, upto);
   return (
-    <nav aria-label="Breadcrumb" className="mb-4 font-sans-ed text-[13px] text-ed-ink-3">
+    <nav aria-label={t('Breadcrumb')} className="mb-4 font-sans-ed text-[13px] text-ed-ink-3">
       <ol className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0">
         {items.map((x, i) => (
           <li key={x.href} className="inline-flex items-center gap-2">
@@ -78,7 +81,7 @@ function Crumbs({ chain, upto }: { chain: Partial<AreaChain>; upto: number }) {
 // ---- /places/ ------------------------------------------------------------------------
 
 function Directory() {
-  useMeta(PAGE_META['/places/']);
+  useMeta(pageMeta('/places/'));
   const data = useLoad(() => Promise.all([
     cachedJson<{ regions: HierRegion[] }>(`${DATA_BASE}/places/index.json`),
     cachedJson<TownPop>(`${DATA_BASE}/map/places.json`).catch(() => undefined),
@@ -87,8 +90,8 @@ function Directory() {
   const index = useMemo(() => (data.state === 'ok' ? placeIndex(data.value[0].regions, placesUrl) : null), [data]);
   if (data.state === 'error') {
     return (
-      <PageHero title="Places directory">
-        <div className="mt-6"><Note tone="warn">The directory couldn’t load: {data.error}</Note></div>
+      <PageHero title={t('Places directory')}>
+        <div className="mt-6"><Note tone="warn">{t('The directory couldn’t load: {error}', { error: data.error })}</Note></div>
       </PageHero>
     );
   }
@@ -99,7 +102,7 @@ function Directory() {
         <GroupNav />
       </DirectoryHero>
       <Wrap className="py-12 max-md:py-8">
-        {summary ? <RegionGroups summary={summary} /> : <Loading>Loading regions…</Loading>}
+        {summary ? <RegionGroups summary={summary} /> : <Loading>{t('Loading regions…')}</Loading>}
       </Wrap>
     </>
   );
@@ -113,7 +116,7 @@ function PlacePage({ codes }: { codes: string[] }) {
   const parent = chain.state === 'ok' ? (chain.value.municity ? chain.value.province : chain.value.province ? chain.value.region : undefined) : undefined;
   useMeta(here ? placeMeta(here.name, parent?.name) : null);
   if (chain.state === 'error') return <NotFoundPlace />;
-  if (chain.state === 'loading') return <PageHero title={<span className="animate-pulse text-ed-ink-3">Loading…</span>} />;
+  if (chain.state === 'loading') return <PageHero title={<span className="animate-pulse text-ed-ink-3">{t('Loading…')}</span>} />;
   const c = chain.value;
   const area = here!;
   return (
@@ -139,8 +142,8 @@ function PlacePage({ codes }: { codes: string[] }) {
 function RegionalCrime({ region, place }: { region: DirEntry; place?: { name: string; slug: string } }) {
   const crime = useLoad<Metric[]>(() => regionalCrime(region.psgc), [region.psgc]);
   return (
-    <Section id="crime" title="Crime and safety" status="live" meta="Region" sources={[CW_SRC, { label: `CrimeWatch: ${region.name}`, href: regionUrl(region.psgc) }]}>
-      <Async value={crime} loading="Loading regional crime figures">{(ms) => <CrimeStats metrics={ms} />}</Async>
+    <Section id="crime" title={t('Crime and safety')} status="live" meta={t('Region')} sources={[CW_SRC, { label: `CrimeWatch: ${region.name}`, href: regionUrl(region.psgc) }]}>
+      <Async value={crime} loading={t('Loading regional crime figures')}>{(ms) => <CrimeStats metrics={ms} />}</Async>
       <CrimeWatchLink regionPsgc={region.psgc} regionName={region.name} place={place} />
     </Section>
   );
@@ -151,8 +154,8 @@ function FacilitiesSection({ level, area, province }: { level: FacilityLevel; ar
   const v = useLoad(() => facilitiesFor(level, area.psgc, area.name, province && { psgc: province.psgc, name: province.name }), [area.psgc]);
   if (v.state === 'ok' && !v.value) return null;
   return (
-    <Section id="amenities" title="Schools, health and amenities" status="live" meta="OpenStreetMap and UP WebGIS, 2026" sources={[OSM_SRC, HEALTH_SRC, CENSUS_SRC]} lede={FACILITY_LEDE}>
-      <Async value={v} loading="Loading schools and amenities">{(fv) => <FacilityStats v={fv!} />}</Async>
+    <Section id="amenities" title={t('Schools, health and amenities')} status="live" meta={t('OpenStreetMap and UP WebGIS, 2026')} sources={[OSM_SRC, HEALTH_SRC, CENSUS_SRC]} lede={t(FACILITY_LEDE)}>
+      <Async value={v} loading={t('Loading schools and amenities')}>{(fv) => <FacilityStats v={fv!} />}</Async>
     </Section>
   );
 }
@@ -162,8 +165,8 @@ function RegionBody({ region }: { region: DirEntry }) {
   return (
     <>
       <FacilitiesSection level="region" area={region} />
-      <Section id="areas" title="Provinces and districts" status="live" sources={[BOUNDARY_SRC]}>
-        <Async value={provs} loading="Loading provinces">
+      <Section id="areas" title={t('Provinces and districts')} status="live" sources={[BOUNDARY_SRC]}>
+        <Async value={provs} loading={t('Loading provinces')}>
           {(ps) => (
             <ul className="m-0 grid list-none grid-cols-3 gap-x-8 p-0 max-lg:grid-cols-2 max-sm:grid-cols-1">
               {ps.map((p) => (
@@ -207,11 +210,11 @@ function SortTable<R>({ rows: all, cols, initial, caption, rowKey, filterLabel }
         <label htmlFor={fid} className="text-[14px] font-semibold text-ed-ink">{filterLabel}</label>
         <input id={fid} type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off"
           className="h-11 w-full border border-ed-ink bg-ed-paper px-3 text-[15px] text-ed-ink focus:outline-2 focus:outline-ed-navy" />
-        <p role="status" className="m-0 text-[13px] text-ed-ink-3">{needle ? `${rows.length} of ${all.length} shown` : `${all.length} in total`}</p>
+        <p role="status" className="m-0 text-[13px] text-ed-ink-3">{needle ? t('{n} of {total} shown', { n: rows.length, total: all.length }) : t('{n} in total', { n: all.length })}</p>
       </div>
     )}
     {needle && rows.length === 0 ? (
-      <p className="m-0 text-[15px] text-ed-ink-2">No matches for “{q}”. <button type="button" onClick={() => setQ('')} className="font-semibold text-ed-navy underline underline-offset-2">Clear the filter</button></p>
+      <p className="m-0 text-[15px] text-ed-ink-2">{t('No matches for “{q}”.', { q })} <button type="button" onClick={() => setQ('')} className="font-semibold text-ed-navy underline underline-offset-2">{t('Clear the filter')}</button></p>
     ) : (
     <TableWrap>
       <table className="w-full min-w-[560px] border-collapse text-[14px]">
@@ -257,33 +260,33 @@ function ProvinceBody({ chain }: { chain: Partial<AreaChain> }) {
   type Row = { m: DirEntry; c?: CensusIndex[string]; schools?: number; hospitals?: number; amenities?: number };
   return (
     <>
-      <Async value={list} loading="Loading cities and municipalities">
+      <Async value={list} loading={t('Loading cities and municipalities')}>
         {(rows) => {
           const total = rows.reduce((s, r) => s + (r.c?.total ?? 0), 0);
           const area = rows.reduce((s, r) => s + r.m.areaKm2, 0);
           return (
             <>
-              <Section id="people" title="People" status="live" meta="2020 census" sources={[CENSUS_SRC]}>
+              <Section id="people" title={t('People')} status="live" meta={t('2020 census')} sources={[CENSUS_SRC]}>
                 <StatGrid>
-                  <Stat label="Population 2020" value={fmt.format(total)} hint={`${rows.filter((r) => r.c).length} of ${rows.length} places with census figures`} />
-                  <Stat label="Density" value={area ? fmt.format(Math.round(total / area)) : '–'} hint={`people per km² over ${fmt.format(Math.round(area))} km²`} />
-                  <Stat label="Cities and municipalities" value={rows.length} hint={`${rows.filter((r) => r.m.kind === 'City').length} cities`} />
-                  <Stat label="Barangays" value={fmt.format(rows.reduce((s, r) => s + (r.c?.barangays ?? 0), 0))} />
+                  <Stat label={t('Population 2020')} value={fmt.format(total)} hint={t('{n} of {total} places with census figures', { n: rows.filter((r) => r.c).length, total: rows.length })} />
+                  <Stat label={t('Density')} value={area ? fmt.format(Math.round(total / area)) : '–'} hint={t('people per km² over {area} km²', { area: fmt.format(Math.round(area)) })} />
+                  <Stat label={t('Cities and municipalities')} value={rows.length} hint={t('{n} cities', { n: rows.filter((r) => r.m.kind === 'City').length })} />
+                  <Stat label={t('Barangays')} value={fmt.format(rows.reduce((s, r) => s + (r.c?.barangays ?? 0), 0))} />
                 </StatGrid>
               </Section>
               <FacilitiesSection level="province" area={prov} />
-              <Section id="areas" title="Cities and municipalities" status="live" sources={[CENSUS_SRC, BOUNDARY_SRC, OSM_SRC, HEALTH_SRC]}>
-                <SortTable<Row> rows={rows} initial="name" filterLabel="Filter by name" caption={`Cities and municipalities in ${prov.name}`} rowKey={(r) => r.m.psgc}
+              <Section id="areas" title={t('Cities and municipalities')} status="live" sources={[CENSUS_SRC, BOUNDARY_SRC, OSM_SRC, HEALTH_SRC]}>
+                <SortTable<Row> rows={rows} initial="name" filterLabel={t('Filter by name')} caption={t('Cities and municipalities in {place}', { place: prov.name })} rowKey={(r) => r.m.psgc}
                   cols={[
-                    { key: 'name', label: 'Name', get: (r) => r.m.name, render: (r) => <Link href={placesUrl(region.psgc, prov.psgc, r.m.psgc)} className="text-ed-navy underline underline-offset-2 hover:text-ed-navy-2">{r.m.name}</Link> },
-                    { key: 'kind', label: 'Type', get: (r) => kindOf(r.m) },
-                    { key: 'pop', label: 'Population 2020', right: true, get: (r) => r.c?.total, render: (r) => num(r.c?.total) },
-                    { key: 'density', label: 'Per km²', right: true, get: (r) => (r.c && r.m.areaKm2 ? r.c.total / r.m.areaKm2 : null), render: (r) => num(r.c && r.m.areaKm2 ? r.c.total / r.m.areaKm2 : null) },
-                    { key: 'age', label: 'Median age', right: true, get: (r) => r.c?.medianAge, render: (r) => num(r.c?.medianAge, 1) },
-                    { key: 'schools', label: 'Schools', right: true, get: (r) => r.schools, render: (r) => num(r.schools) },
-                    { key: 'amenities', label: 'Amenities', right: true, get: (r) => r.amenities, render: (r) => num(r.amenities) },
-                    { key: 'hospitals', label: 'Hospitals', right: true, get: (r) => r.hospitals, render: (r) => num(r.hospitals) },
-                    { key: 'bgy', label: 'Barangays', right: true, get: (r) => r.c?.barangays, render: (r) => num(r.c?.barangays) },
+                    { key: 'name', label: t('Name'), get: (r) => r.m.name, render: (r) => <Link href={placesUrl(region.psgc, prov.psgc, r.m.psgc)} className="text-ed-navy underline underline-offset-2 hover:text-ed-navy-2">{r.m.name}</Link> },
+                    { key: 'kind', label: t('Type'), get: (r) => kindOf(r.m) },
+                    { key: 'pop', label: t('Population 2020'), right: true, get: (r) => r.c?.total, render: (r) => num(r.c?.total) },
+                    { key: 'density', label: t('Per km²'), right: true, get: (r) => (r.c && r.m.areaKm2 ? r.c.total / r.m.areaKm2 : null), render: (r) => num(r.c && r.m.areaKm2 ? r.c.total / r.m.areaKm2 : null) },
+                    { key: 'age', label: t('Median age'), right: true, get: (r) => r.c?.medianAge, render: (r) => num(r.c?.medianAge, 1) },
+                    { key: 'schools', label: t('Schools'), right: true, get: (r) => r.schools, render: (r) => num(r.schools) },
+                    { key: 'amenities', label: t('Amenities'), right: true, get: (r) => r.amenities, render: (r) => num(r.amenities) },
+                    { key: 'hospitals', label: t('Hospitals'), right: true, get: (r) => r.hospitals, render: (r) => num(r.hospitals) },
+                    { key: 'bgy', label: t('Barangays'), right: true, get: (r) => r.c?.barangays, render: (r) => num(r.c?.barangays) },
                   ]} />
               </Section>
             </>
@@ -312,51 +315,51 @@ function CityBody({ chain }: { chain: AreaChain }) {
   }, [city.psgc]);
   return (
     <>
-      <Async value={data} loading="Loading census and barangays">
+      <Async value={data} loading={t('Loading census and barangays')}>
         {({ bgys, census, cw, doc, poverty, housing }) => {
-          const t = census?.city;
+          const tot = census?.city;
           const ranked = [...bgys].filter((b) => b.pop).sort((a, b) => b.pop!.total - a.pop!.total);
           return (
             <>
-              <Section id="people" title="People" status="live" meta="2020 census, CrimeWatch 2024" sources={[CENSUS_SRC, CW_SRC, ...(cw ? [{ label: `CrimeWatch page for ${cw.name}`, href: placeUrl(cw.slug) }] : [])]}>
+              <Section id="people" title={t('People')} status="live" meta={t('2020 census, CrimeWatch 2024')} sources={[CENSUS_SRC, CW_SRC, ...(cw ? [{ label: `CrimeWatch: ${cw.name}`, href: placeUrl(cw.slug) }] : [])]}>
                 <StatGrid>
-                  <Stat label="Population 2020" value={t ? fmt.format(t.total) : '–'} hint="PSA census" />
-                  <Stat label="Population 2024" value={cw?.pop2024 && !cw.suspect ? fmt.format(cw.pop2024) : '–'}
-                    hint={cw?.growth != null && !cw.suspect ? `${cw.growth.toFixed(2)}% a year since 2020` : cw?.suspect ? 'Source repeats figures for a same-named place' : 'Not matched'} />
-                  <Stat label="Density" value={t && city.areaKm2 ? fmt.format(Math.round(t.total / city.areaKm2)) : '–'} hint={`people per km² over ${city.areaKm2.toFixed(1)} km²`} />
-                  <Stat label="Median age" value={t?.medianAge?.toFixed(1) ?? '–'} hint={t ? `${((t.age0to14 / t.total) * 100).toFixed(1)}% under 15, ${((t.age65plus / t.total) * 100).toFixed(1)}% 65+` : undefined} />
+                  <Stat label={t('Population 2020')} value={tot ? fmt.format(tot.total) : '–'} hint={t('PSA census')} />
+                  <Stat label={t('Population 2024')} value={cw?.pop2024 && !cw.suspect ? fmt.format(cw.pop2024) : '–'}
+                    hint={cw?.growth != null && !cw.suspect ? t('{v}% a year since 2020', { v: cw.growth.toFixed(2) }) : cw?.suspect ? t('Source repeats figures for a same-named place') : t('Not matched')} />
+                  <Stat label={t('Density')} value={tot && city.areaKm2 ? fmt.format(Math.round(tot.total / city.areaKm2)) : '–'} hint={t('people per km² over {area} km²', { area: city.areaKm2.toFixed(1) })} />
+                  <Stat label={t('Median age')} value={tot?.medianAge?.toFixed(1) ?? '–'} hint={tot ? t('{kids}% under 15, {old}% 65+', { kids: ((tot.age0to14 / tot.total) * 100).toFixed(1), old: ((tot.age65plus / tot.total) * 100).toFixed(1) }) : undefined} />
                 </StatGrid>
                 {ranked.length > 0 && (
                   <p className="m-0 max-w-measure text-[15px] leading-relaxed text-ed-ink-2">
-                    Largest barangay: <strong className="font-semibold text-ed-ink">{ranked[0].name}</strong> ({fmt.format(ranked[0].pop!.total)}). Smallest: {ranked.at(-1)!.name} ({fmt.format(ranked.at(-1)!.pop!.total)}).
+                    {tr('Largest barangay: {big} ({bigPop}). Smallest: {small} ({smallPop}).', { big: <strong className="font-semibold text-ed-ink">{ranked[0].name}</strong> }, { bigPop: fmt.format(ranked[0].pop!.total), small: ranked.at(-1)!.name, smallPop: fmt.format(ranked.at(-1)!.pop!.total) })}
                   </p>
                 )}
-                {!doc && <Note>No 2020 census file for this place yet.</Note>}
+                {!doc && <Note>{t('No 2020 census file for this place yet.')}</Note>}
               </Section>
 
               <FacilitiesSection level="municity" area={city} province={chain.province} />
 
-              <Section id="affluence" title="Affluence" status={poverty ? 'live' : 'gap'} meta={poverty ? `PSA small area estimates, ${poverty.series.map((s) => s.year).join(', ')}` : undefined} sources={[SAE_SRC]} lede={POVERTY_LEDE}>
-                {poverty ? <PovertyStats p={poverty} place={city.name} /> : <Note>PSA has published no small area poverty estimate for {city.name}.</Note>}
+              <Section id="affluence" title={t('Affluence')} status={poverty ? 'live' : 'gap'} meta={poverty ? t('PSA small area estimates, {years}', { years: poverty.series.map((s) => s.year).join(', ') }) : undefined} sources={[SAE_SRC]} lede={t(POVERTY_LEDE)}>
+                {poverty ? <PovertyStats p={poverty} place={city.name} /> : <Note>{t('PSA has published no small area poverty estimate for {place}.', { place: city.name })}</Note>}
               </Section>
 
               {housing && (
-                <Section id="housing" title="Housing" status="context" meta={`${housing.area.name}, BSP ${housing.quarter}`} sources={[RPPI_SRC]} lede={HOUSING_LEDE}>
+                <Section id="housing" title={t('Housing')} status="context" meta={`${housing.area.name}, BSP ${housing.quarter}`} sources={[RPPI_SRC]} lede={t(HOUSING_LEDE)}>
                   <HousingStats h={housing} place={city.name} />
                 </Section>
               )}
 
-              <Section id="barangays" title={`Barangays (${bgys.length})`} status="live" meta="Pick one for its area report" sources={[CENSUS_SRC, BOUNDARY_SRC]}>
-                {bgys.length === 0 ? <Note>The boundary source has no barangay shapes for this place.</Note> : (
-                  <SortTable<BgyRow> rows={bgys} initial="name" filterLabel="Filter barangays by name" caption={`Barangays of ${city.name}`} rowKey={(b) => b.psgc}
+              <Section id="barangays" title={t('Barangays ({n})', { n: bgys.length })} status="live" meta={t('Pick one for its area report')} sources={[CENSUS_SRC, BOUNDARY_SRC]}>
+                {bgys.length === 0 ? <Note>{t('The boundary source has no barangay shapes for this place.')}</Note> : (
+                  <SortTable<BgyRow> rows={bgys} initial="name" filterLabel={t('Filter barangays by name')} caption={t('Barangays of {place}', { place: city.name })} rowKey={(b) => b.psgc}
                     cols={[
-                      { key: 'name', label: 'Barangay', get: (b) => b.name, render: (b) => b.point
+                      { key: 'name', label: t('Barangay'), get: (b) => b.name, render: (b) => b.point
                         ? <Link href={reportUrl({ ...b.point, label: `${b.name}, ${city.name}`, precision: 'area' })} className="text-ed-navy underline underline-offset-2 hover:text-ed-navy-2">{b.name}</Link> : b.name },
-                      { key: 'pop', label: 'Population', right: true, get: (b) => b.pop?.total, render: (b) => num(b.pop?.total) },
-                      { key: 'rank', label: 'Rank', right: true, get: (b) => (b.pop ? ranked.indexOf(b) + 1 : null), render: (b) => (b.pop ? ordinal(ranked.indexOf(b) + 1) : '–') },
-                      { key: 'density', label: 'Per km²', right: true, get: (b) => (b.pop && b.areaKm2 > 0.01 ? b.pop.total / b.areaKm2 : null), render: (b) => num(b.pop && b.areaKm2 > 0.01 ? b.pop.total / b.areaKm2 : null) },
-                      { key: 'age', label: 'Median age', right: true, get: (b) => b.pop?.medianAge, render: (b) => num(b.pop?.medianAge, 1) },
-                      { key: 'kids', label: 'Under 15', right: true, get: (b) => (b.pop ? b.pop.age0to14 / b.pop.total : null), render: (b) => (b.pop ? `${((b.pop.age0to14 / b.pop.total) * 100).toFixed(1)}%` : '–') },
+                      { key: 'pop', label: t('Population'), right: true, get: (b) => b.pop?.total, render: (b) => num(b.pop?.total) },
+                      { key: 'rank', label: t('Rank'), right: true, get: (b) => (b.pop ? ranked.indexOf(b) + 1 : null), render: (b) => (b.pop ? ordinal(ranked.indexOf(b) + 1) : '–') },
+                      { key: 'density', label: t('Per km²'), right: true, get: (b) => (b.pop && b.areaKm2 > 0.01 ? b.pop.total / b.areaKm2 : null), render: (b) => num(b.pop && b.areaKm2 > 0.01 ? b.pop.total / b.areaKm2 : null) },
+                      { key: 'age', label: t('Median age'), right: true, get: (b) => b.pop?.medianAge, render: (b) => num(b.pop?.medianAge, 1) },
+                      { key: 'kids', label: t('Under 15'), right: true, get: (b) => (b.pop ? b.pop.age0to14 / b.pop.total : null), render: (b) => (b.pop ? `${((b.pop.age0to14 / b.pop.total) * 100).toFixed(1)}%` : '–') },
                       { key: 'old', label: '65+', right: true, get: (b) => (b.pop ? b.pop.age65plus / b.pop.total : null), render: (b) => (b.pop ? `${((b.pop.age65plus / b.pop.total) * 100).toFixed(1)}%` : '–') },
                     ]} />
                 )}

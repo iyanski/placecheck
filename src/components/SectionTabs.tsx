@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Wrap } from './ui';
+import { t } from '../i18n';
 
 /** Short tab names for section ids; anything else uses its heading. */
 const SHORT: Record<string, string> = {
@@ -23,7 +24,7 @@ export function SectionTabs({ children }: { children: ReactNode }) {
     const read = () => {
       const next = [...root.querySelectorAll<HTMLElement>('section[id]')]
         .filter((s) => s.parentElement?.closest('section[id]') == null)
-        .map((s) => ({ id: s.id, label: SHORT[s.id] ?? s.querySelector('h2')?.textContent ?? s.id }));
+        .map((s) => ({ id: s.id, label: SHORT[s.id] ? t(SHORT[s.id]) : s.querySelector('h2')?.textContent ?? s.id }));
       setTabs((prev) => (prev.map((t) => t.id + t.label).join() === next.map((t) => t.id + t.label).join() ? prev : next));
     };
     read();
@@ -67,7 +68,7 @@ export function SectionTabs({ children }: { children: ReactNode }) {
   return (
     <>
       {tabs.length > 1 && (
-        <nav aria-label="Sections" className="sticky top-0 z-20 border-b border-ed-rule bg-ed-paper/95 backdrop-blur-sm">
+        <nav aria-label={t('Sections')} className="sticky top-0 z-20 border-b border-ed-rule bg-ed-paper/95 backdrop-blur-sm">
           <Wrap>
             <ul ref={bar} onScroll={edge} className={`m-0 flex list-none gap-1 overflow-x-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${more ? '[mask-image:linear-gradient(to_right,#000_calc(100%-40px),transparent)]' : ''}`}>
               {tabs.map((t) => (

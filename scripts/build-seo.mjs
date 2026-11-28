@@ -59,16 +59,20 @@ const ogImage = (path) => {
   return codes ? `/og/places/${codes.replace(/\/$/, '')}.png` : '/og/home.png';
 };
 
-function head({ title, description, path, noindex, jsonld = [] }) {
-  const img = abs(ogImage(path));
+function head({ title, description, path, base = path, loc = 'en', locales = [], noindex, jsonld = [] }) {
+  const img = abs(ogImage(base));
   const tags = [
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(description)}" />`,
     `<meta name="robots" content="${noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'}" />`,
     SITE && !noindex && `<link rel="canonical" href="${esc(abs(path))}" />`,
+    // The same page in each language, and English as the default for everyone else.
+    ...(SITE && !noindex ? locales.map((l) => `<link rel="alternate" hreflang="${l.code}" href="${esc(abs(l.href))}" />`) : []),
+    SITE && !noindex && locales.length > 0 && `<link rel="alternate" hreflang="x-default" href="${esc(abs(base))}" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="PlaceCheck" />`,
-    `<meta property="og:locale" content="en_PH" />`,
+    `<meta property="og:locale" content="${OG_LOCALE[loc] ?? 'en_PH'}" />`,
+    ...locales.filter((l) => l.code !== loc).map((l) => `<meta property="og:locale:alternate" content="${OG_LOCALE[l.code]}" />`),
     `<meta property="og:title" content="${esc(title)}" />`,
     `<meta property="og:description" content="${esc(description)}" />`,
     SITE && `<meta property="og:url" content="${esc(abs(path))}" />`,
@@ -76,7 +80,7 @@ function head({ title, description, path, noindex, jsonld = [] }) {
     `<meta property="og:image:type" content="image/png" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
-    `<meta property="og:image:alt" content="${esc(path.startsWith('/places/') && path !== '/places/' ? `${title.split(' · ')[0]}: population, schools and amenities on PlaceCheck` : 'PlaceCheck: What’s it like to live here? Search any address in the Philippines.')}" />`,
+    `<meta property="og:image:alt" content="${esc(base.startsWith('/places/') && base !== '/places/' ? `${title.split(' · ')[0]}: population, schools and amenities on PlaceCheck` : 'PlaceCheck: What’s it like to live here? Search any address in the Philippines.')}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(title)}" />`,
     `<meta name="twitter:description" content="${esc(description)}" />`,
@@ -87,9 +91,17 @@ function head({ title, description, path, noindex, jsonld = [] }) {
 }
 
 const pages = []; // { path, html, noindex }
-function emit(path, meta, body, { file } = {}) {
+let LOC = 'en'; // the language being written; set per pass below
+let OG_LOCALE = {};
+let ALL = [];   // every language code
+let localize = (p) => p;
+/** path is the English path ("/places/"); the page is written at its address in the current language. */
+function emit(base, meta, body, { file } = {}) {
+  const path = localize(base);
+  const locales = ALL.map((code) => ({ code, href: localizeTo(base, code) }));
   const html = template
-    .replace(/<!-- seo:[\s\S]*?<!-- \/seo -->/, head({ ...meta, path }))
+    .replace('<html lang="en">', `<html lang="${LOC}">`)
+    .replace(/<!-- seo:[\s\S]*?<!-- \/seo -->/, head({ ...meta, path, base, loc: LOC, locales }))
     .replace('<div id="root"></div>', `<div id="root">${body}</div>`);
   const out = file ? join(DIST, file) : join(DIST, path, 'index.html');
   mkdirSync(dirname(out), { recursive: true });
@@ -97,9 +109,11 @@ function emit(path, meta, body, { file } = {}) {
   if (!meta.noindex && !file) pages.push(path);
 }
 
+let localizeTo = (p) => p;
+const IN_KIND = { City: 'City in {place}.', Municipality: 'Municipality in {place}.', 'Sub-municipality': 'Sub-municipality in {place}.' };
 const crumbsLd = (items) => ({
   '@type': 'BreadcrumbList',
-  itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, ...(SITE && { item: abs(c.href) }) })),
+  itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, ...(SITE && { item: abs(localize(c.href)) }) })),
 });
 
 // ---- render -------------------------------------------------------------------------------------
@@ -115,14 +129,29 @@ const vite = await createServer({ root: ROOT, logLevel: 'error', server: { middl
 let failed = false;
 try {
   const R = await vite.ssrLoadModule('/src/prerender.tsx');
-  const { PAGE_META, fullTitle, placeMeta, DEFAULT_DESCRIPTION } = R;
-  const meta = (p) => ({ title: fullTitle(PAGE_META[p].title), description: PAGE_META[p].description });
-  const app = (path) => { setUrl(path); return R.renderApp(); };
+  const { pageMeta, fullTitle, placeMeta, DEFAULT_DESCRIPTION, t } = R;
+  ALL = [...R.LOCALES];
+  OG_LOCALE = Object.fromEntries(ALL.map((l) => [l, R.LOCALE_INFO[l].og]));
+  localizeTo = (p, l) => R.withLocale(p, l);
+  // Data first, once; then every page is written in each language.
+  const regions = await hierarchy(RAW, 'build-seo');
+  const readMap = (f) => { try { return JSON.parse(readFileSync(join(ROOT, 'public/data/map', f), 'utf8')); } catch { return null; } };
+  const facDoc = readMap('facilities.json'), popDoc = readMap('places.json');
+  if (!facDoc || !popDoc) console.warn('build-seo: no map/facilities.json or map/places.json; place pages go without schools and amenities');
+  if (!regions.length) console.warn('build-seo: directory pages are not prerendered');
+
+  for (const loc of ALL) {
+  LOC = loc;
+  localize = (p) => R.withLocale(p, loc);
+  // Components read the language from location, so set it before each render or translation.
+  const at = (base) => setUrl(localize(base));
+  const meta = (p) => { at(p); const m = pageMeta(p); return { title: fullTitle(m.title), description: m.description }; };
+  const app = (path) => { at(path); return R.renderApp(); };
 
   // Home, with the site-level structured data.
   emit('/', { ...meta('/'), jsonld: [{
-    '@type': 'WebSite', name: 'PlaceCheck', description: DEFAULT_DESCRIPTION, inLanguage: 'en-PH', ...(SITE && { url: abs('/') }),
-    potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: abs('/?q={search_term_string}') }, 'query-input': 'required name=search_term_string' },
+    '@type': 'WebSite', name: 'PlaceCheck', description: t(DEFAULT_DESCRIPTION), inLanguage: loc === 'en' ? 'en-PH' : loc, ...(SITE && { url: abs(localize('/')) }),
+    potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: abs(`${localize('/')}?q={search_term_string}`) }, 'query-input': 'required name=search_term_string' },
   }] }, app('/'));
 
   // Text pages, rendered by the app itself.
@@ -140,45 +169,46 @@ try {
   }] }, app('/data/'));
 
   // Directory.
-  const regions = await hierarchy(RAW, 'build-seo');
-  const readMap = (f) => { try { return JSON.parse(readFileSync(join(ROOT, 'public/data/map', f), 'utf8')); } catch { return null; } };
-  const facDoc = readMap('facilities.json'), popDoc = readMap('places.json');
-  if (!facDoc || !popDoc) console.warn('build-seo: no map/facilities.json or map/places.json; place pages go without schools and amenities');
   const facOf = (level, psgc, name, prov) => (facDoc && popDoc ? R.facilityView(facDoc, popDoc, level, psgc, name, prov) : undefined);
-  if (!regions.length) console.warn('build-seo: directory pages are not prerendered');
   const P = '/places/';
-  const placesCrumb = { name: 'Places', href: P };
+  const placesCrumb = { name: t('Places'), href: P };
   const totalOf = (m) => census[m.psgc]?.total;
   const munis = regions.flatMap((r) => r.children.flatMap((p) => p.children));
-  emit(P, { ...meta(P), jsonld: [crumbsLd([placesCrumb])] }, regions.length ? R.renderDirectory(regions, popDoc ?? undefined) : app(P));
+  emit(P, { ...meta(P), jsonld: [crumbsLd([placesCrumb])] }, regions.length ? (at(P), R.renderDirectory(regions, popDoc ?? undefined)) : app(P));
 
   for (const r of regions) {
     const rPath = `${P}${r.psgc}/`;
     const rMunis = r.children.flatMap((p) => p.children);
     const rPop = sum(rMunis.map(totalOf));
+    at(rPath);
     const m = placeMeta(r.name);
     emit(rPath, { title: fullTitle(m.title), description: m.description, jsonld: [
       crumbsLd([placesCrumb, { name: r.name, href: rPath }]),
       { '@type': 'AdministrativeArea', name: r.name, identifier: `PSGC ${r.psgc}`, containedInPlace: { '@type': 'Country', name: 'Philippines' } },
     ] }, R.renderPlace({
       path: rPath, title: r.name, crumbs: [placesCrumb],
-      lede: `${r.name} has ${r.children.length} provinces and districts and ${fmt(rMunis.length)} cities and municipalities${rPop ? `, home to ${fmt(rPop)} people in the 2020 census` : ''}.`,
+      lede: rPop
+        ? t('{place} has {p} provinces and districts and {m} cities and municipalities, home to {pop} people in the 2020 census.', { place: r.name, p: r.children.length, m: fmt(rMunis.length), pop: fmt(rPop) })
+        : t('{place} has {p} provinces and districts and {m} cities and municipalities.', { place: r.name, p: r.children.length, m: fmt(rMunis.length) }),
       facilities: facOf('region', r.psgc, r.name),
-      listTitle: 'Provinces and districts', rows: r.children.map((p) => ({ name: p.name, kind: p.kind, href: `${rPath}${p.psgc}/`, population: sum(p.children.map(totalOf)) || undefined })),
+      listTitle: t('Provinces and districts'), rows: r.children.map((p) => ({ name: p.name, kind: p.kind, href: `${rPath}${p.psgc}/`, population: sum(p.children.map(totalOf)) || undefined })),
     }));
 
     for (const p of r.children) {
       const pPath = `${rPath}${p.psgc}/`;
       const pPop = sum(p.children.map(totalOf));
+      at(pPath);
       const pm = placeMeta(p.name, r.name);
       emit(pPath, { title: fullTitle(pm.title), description: pm.description, jsonld: [
         crumbsLd([placesCrumb, { name: r.name, href: rPath }, { name: p.name, href: pPath }]),
         { '@type': 'AdministrativeArea', name: p.name, identifier: `PSGC ${p.psgc}`, containedInPlace: { '@type': 'AdministrativeArea', name: r.name } },
       ] }, R.renderPlace({
         path: pPath, title: p.name, crumbs: [placesCrumb, { name: r.name, href: rPath }],
-        lede: `${p.name}, ${r.name}: ${p.children.length} cities and municipalities${pPop ? ` with ${fmt(pPop)} people in the 2020 census` : ''}.`,
+        lede: pPop
+          ? t('{place}: {n} cities and municipalities with {pop} people in the 2020 census.', { place: `${p.name}, ${r.name}`, n: p.children.length, pop: fmt(pPop) })
+          : t('{place}: {n} cities and municipalities.', { place: `${p.name}, ${r.name}`, n: p.children.length }),
         facilities: facOf('province', p.psgc, p.name),
-        listTitle: 'Cities and municipalities',
+        listTitle: t('Cities and municipalities'),
         rows: p.children.map((c) => ({ name: c.name, kind: c.kind, href: `${pPath}${c.psgc}/`, population: totalOf(c), barangays: census[c.psgc]?.barangays })),
       }));
 
@@ -186,23 +216,29 @@ try {
         const cPath = `${pPath}${c.psgc}/`;
         const doc = cityDoc(c.psgc);
         const bgys = doc ? Object.values(doc.barangays).sort(byName) : [];
+        at(cPath);
         const cm = placeMeta(c.name, p.name);
-        const facts = doc ? ` In the 2020 census it had ${fmt(doc.totals.total)} people in ${bgys.length} barangays${doc.totals.medianAge != null ? `, with a median age of ${doc.totals.medianAge}` : ''}.` : '';
+        const facts = !doc ? ''
+          : doc.totals.medianAge != null
+            ? ` ${t('In the 2020 census it had {pop} people in {n} barangays, with a median age of {age}.', { pop: fmt(doc.totals.total), n: bgys.length, age: doc.totals.medianAge })}`
+            : ` ${t('In the 2020 census it had {pop} people in {n} barangays.', { pop: fmt(doc.totals.total), n: bgys.length })}`;
         emit(cPath, { title: fullTitle(cm.title), description: cm.description, jsonld: [
           crumbsLd([placesCrumb, { name: r.name, href: rPath }, { name: p.name, href: pPath }, { name: c.name, href: cPath }]),
           { '@type': 'AdministrativeArea', name: c.name, identifier: `PSGC ${c.psgc}`, containedInPlace: { '@type': 'AdministrativeArea', name: p.name },
             ...(doc && { additionalProperty: { '@type': 'PropertyValue', name: 'Population (2020 census)', value: doc.totals.total } }) },
         ] }, R.renderPlace({
           path: cPath, title: c.name, crumbs: [placesCrumb, { name: r.name, href: rPath }, { name: p.name, href: pPath }],
-          lede: `${c.kind ? `${c.kind} in ` : ''}${p.name}, ${r.name}.${facts} Open the page for an area report on any barangay: schools, transport and amenities nearby, and flood and landslide hazard.`,
+          lede: `${IN_KIND[c.kind] ? t(IN_KIND[c.kind], { place: `${p.name}, ${r.name}` }) : `${p.name}, ${r.name}.`}${facts} ${t('Open the page for an area report on any barangay: schools, transport and amenities nearby, and flood and landslide hazard.')}`,
           facilities: facOf('municity', c.psgc, c.name, { psgc: p.psgc, name: p.name }),
-          listTitle: 'Barangays', rows: bgys.map((b) => ({ name: b.name, population: b.total })),
+          listTitle: t('Barangays'), rows: bgys.map((b) => ({ name: b.name, population: b.total })),
         }));
       }
     }
   }
+  } // each language
 
   // 404: served by most static hosts for unknown paths; the app still boots and routes from there.
+  LOC = 'en'; localize = (p) => p;
   setUrl('/404/');
   emit('/404/', { title: fullTitle('Page not found'), description: DEFAULT_DESCRIPTION, noindex: true }, R.renderApp(), { file: '404.html' });
 } catch (e) {
@@ -256,4 +292,4 @@ ${process.env.PLACECHECK_MCP ? `
 - ${abs('/mcp')} ([how to connect](${abs('/ai/')})): Model Context Protocol server (Streamable HTTP, no sign-in) with tools to geocode an address, get an area report for a point, search places by name, and profile any region, province, city, municipality or barangay by PSGC code
 ` : ''}`);
 
-console.log(`build-seo: ${pages.length} pages prerendered${SITE ? `, sitemap.xml with ${pages.length} URLs` : ''}; robots.txt, llms.txt and 404.html written`);
+console.log(`build-seo: ${pages.length} pages prerendered in ${ALL.length} languages${SITE ? `, sitemap.xml with ${pages.length} URLs` : ''}; robots.txt, llms.txt and 404.html written`);

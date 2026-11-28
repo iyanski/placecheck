@@ -111,7 +111,9 @@ flowchart LR
 | [PSGC boundaries](https://github.com/faeldon/philippines-json-maps) | NAMRIA and PSA via OCHA | Locating the point, directory | Region to barangay | CC BY-IGO |
 | [2020 Census of Population and Housing](https://data.humdata.org/dataset/popn-single-year-age-sex-and-barangay-census-2020) | PSA, via HDX | Population, age, sex | Barangay | CC BY |
 | [CrimeWatch open data](https://crimewatch.bettergov.ph/data/) | BetterGov.PH, from PNP, PSA and SWS | Crime indicators, 2024 city population | Region; city | CC BY 4.0 |
-| [Small Area Poverty Estimates](https://psa.gov.ph/statistics/poverty-sae/stat-tables) | PSA | Affluence (in progress) | City/municipality | PSA terms |
+| [Small Area Poverty Estimates](https://psa.gov.ph/statistics/poverty-sae/stat-tables) | PSA | Affluence (poverty incidence, 2018 to 2023) | City/municipality | PSA terms |
+| [Residential Property Price Index](https://www.bsp.gov.ph/Media_And_Research/RPPI/RPPI-Report-2026-Q1.pdf) | Bangko Sentral ng Pilipinas | Housing (median prices, Q1 2026) | Five BSP areas | BSP terms |
+| [Critical facilities](https://huggingface.co/datasets/bettergovph/critical-facilities) | UP WebGIS, via BetterGov.PH | Hospitals and health facilities per city | Point, city | Licence to confirm |
 
 Rules the code follows:
 
@@ -125,7 +127,7 @@ Rules the code follows:
 | | |
 |---|---|
 | **Accessibility** | WCAG 2.2 AA is the target, not yet an audited claim. Keyboard-operable search suggestions (ARIA combobox) and sortable tables; hazard levels in words as well as colour; everything on the map also listed in text; no sideways scrolling at 375 px. |
-| **Privacy** | No accounts. Visits are counted with Google Analytics via Google Tag Manager (GTM-W54ZRWQS, in index.html; skipped on localhost) only after the visitor accepts in the consent bar (Consent Mode v2 defaults denied as a backstop; declining later clears _ga cookies and reloads) (src/components/ConsentBar.tsx, choice in localStorage `placecheck:consent`, footer "Cookie settings" reopens it). In-app navigation pushes a `pc_page_view` event without the address query. Search text goes to Google or Nominatim; map tiles and data load directly from their hosts. A report’s address is in its URL so it can be shared. |
+| **Privacy** | No accounts. Visits are counted with Google Analytics through Google Tag Manager (GTM-W54ZRWQS in `index.html`, never on localhost), and only after the visitor accepts in the consent bar (`src/components/ConsentBar.tsx`; choice kept in localStorage, “Cookie settings” in the footer reopens it). Declining later clears the `_ga` cookies and reloads without the tag. In-app page views are sent without the searched address. Search text goes to Google or Nominatim; map tiles and data load directly from their hosts. A report’s address is in its URL so it can be shared. |
 | **Security** | Static output only. The Google key is a browser key and ships in the bundle: restrict it by HTTP referrer and to the Maps JavaScript API and Places API (New). |
 
 ## Getting started
@@ -288,12 +290,16 @@ Credit the PSA as the source and PlaceCheck for the conversion (CC BY).
 - Crime figures stop at the region; the PNP publishes nothing lower as open data.
 - OpenStreetMap coverage is thorough in large cities and patchy elsewhere, so a short list can mean unmapped, not absent.
 - Dense Metro Manila OSM tiles are 2 to 6 MB each. Precomputed per-barangay summaries would make phone reports much lighter.
-- Census figures are from May 2020. Poverty estimates and housing data are not wired in yet.
+- Census figures are from May 2020. Poverty estimates are for 2023 in most places but 2018 for highly urbanised cities, and housing prices cover five BSP areas, not individual cities.
 - Simplified boundaries can place a point near a border in the neighbouring barangay.
+
+## Languages
+
+The site is in English, Filipino (`/fil/`) and Cebuano (`/ceb/`), switched with EN | FIL | CEB at the top of every page. The Filipino and Cebuano text is a first draft awaiting review by native speakers; see [Translations](CONTRIBUTING.md#translations).
 
 ## Contributing
 
-Issues and pull requests are welcome. Keep to the project’s rules: cite the publisher for every new figure, show it at the level it is published, label anything modelled, and add a unit test for any parsing or matching logic. Run `npm test`, `npm run typecheck` and `npm run lint` before opening a pull request.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers the data and editorial rules, setup, and the checks to run. In short: cite the publisher for every new figure, show it at the level it is published, label anything modelled, and add a unit test for any parsing or matching logic.
 
 ## Licences and acknowledgements
 

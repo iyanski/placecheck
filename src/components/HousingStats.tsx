@@ -1,6 +1,8 @@
 // BSP property prices for the city's area, shared by the area report and the city page.
 import type { Housing } from '../lib/housing';
 import { Note, Stat, StatGrid } from './ui';
+import { t } from '../i18n';
+import { tr } from '../i18n/rich';
 
 const peso = (v: number) => `₱${(v / 1e6).toFixed(2)}M`;
 const change = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`;
@@ -10,14 +12,17 @@ export function HousingStats({ h, place }: { h: Housing; place: string }) {
   return (
     <>
       <StatGrid>
-        <Stat label={`Median price, ${h.quarter}`} value={peso(a.median.all)} hint={`All housing types. Philippines ${peso(ph.median.all)}`} />
-        <Stat label="Median house" value={peso(a.median.house)} hint={`Philippines ${peso(ph.median.house)}`} />
-        <Stat label="Median condominium" value={peso(a.median.condo)} hint={`Philippines ${peso(ph.median.condo)}`} />
-        <Stat label="Prices from a year ago" value={change(a.yoy)} hint={`${change(a.qoq)} from a quarter ago. Philippines ${change(ph.yoy)} a year`} />
+        <Stat label={t('Median price, {q}', { q: h.quarter })} value={peso(a.median.all)} hint={t('All housing types. Philippines {v}', { v: peso(ph.median.all) })} />
+        <Stat label={t('Median house')} value={peso(a.median.house)} hint={t('Philippines {v}', { v: peso(ph.median.house) })} />
+        <Stat label={t('Median condominium')} value={peso(a.median.condo)} hint={t('Philippines {v}', { v: peso(ph.median.condo) })} />
+        <Stat label={t('Prices from a year ago')} value={change(a.yoy)} hint={t('{q} from a quarter ago. Philippines {y} a year', { q: change(a.qoq), y: change(ph.yoy) })} />
       </StatGrid>
       <Note>
-        BSP publishes property prices for five broad areas only. {place} is in <strong className="font-semibold text-ed-ink">{a.name}</strong>
-        {a.covers ? <>, which covers {a.covers}</> : null}. The figures describe that whole area, not this neighbourhood, and come from homes bought with bank housing loans, not every sale.
+        {t('BSP publishes property prices for five broad areas only.')}{' '}
+        {a.covers
+          ? tr('{place} is in {area}, which covers {covers}.', { area: <strong className="font-semibold text-ed-ink">{a.name}</strong> }, { place, covers: a.covers })
+          : tr('{place} is in {area}.', { area: <strong className="font-semibold text-ed-ink">{a.name}</strong> }, { place })}{' '}
+        {t('The figures describe that whole area, not this neighbourhood, and come from homes bought with bank housing loans, not every sale.')}
       </Note>
     </>
   );

@@ -15,6 +15,8 @@ import { CW, crimeByRegion, regionUrl, type CrimeLayer } from '../lib/crimewatch
 import { regions as loadRegions } from '../lib/directory';
 import { BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, OSM_SRC, SAE_SRC } from '../lib/sources';
 import { Loading, Note, SourceLine } from './ui';
+import { geoRank } from '../lib/regions';
+import { t } from '../i18n';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -44,7 +46,7 @@ type Area = { id: string; name: string; region: string; km2: number; pop: number
 /** CrimeWatch's index crime rate per region, fetched when the Crime layer is first picked. */
 let CRIME: CrimeLayer | null = null;
 const crimeScale = (c: CrimeLayer, breaks: number[]): Scale => ({
-  ...facilityScale(breaks, `${c.label}, ${c.period}, by region`, 'crime rate'),
+  ...facilityScale(breaks, t('{label}, {period}, by region', { label: t(c.label), period: c.period }), 'crime rate'),
   unit: (v) => (v >= 10 ? v.toFixed(0) : v.toFixed(1)),
 });
 
@@ -59,13 +61,13 @@ function value(a: Area, m: Metric): number | undefined {
 // Sequential single-hue scale, light to dark, checked with the dataviz palette validator.
 const COLORS = ['#84b9f3', '#4f9aec', '#2370cd', '#1757ac', '#0e3d7e'];
 const NO_DATA = '#d3d9e2';
-type Scale = { breaks: number[]; ticks: string[]; labels: string[]; title: string; short: string; unit: (v: number) => string };
+/** title and short are English (translated where shown); the legend's class labels come from the ticks. */
+type Scale = { breaks: number[]; ticks: string[]; title: string; short: string; unit: (v: number) => string };
 const per10k = (v: number) => (v >= 10 ? v.toFixed(0) : v.toFixed(1));
 const num = (v: number) => String(Number(v.toPrecision(3)));
 const facilityScale = (breaks: number[], title: string, short: string): Scale => ({
   breaks,
   ticks: breaks.map(num),
-  labels: breaks.map((b, i) => (i === 0 ? `Under ${num(b)}` : `${num(breaks[i - 1])}–${num(b)}`)).concat(`${num(breaks[breaks.length - 1])} and over`),
   title, short, unit: per10k,
 });
 const SCALE: Record<Metric, Scale> = {
@@ -77,7 +79,6 @@ const SCALE: Record<Metric, Scale> = {
   poverty: {
     breaks: [5, 10, 20, 30],
     ticks: ['5%', '10%', '20%', '30%'],
-    labels: ['Under 5%', '5–10%', '10–20%', '20–30%', '30% and over'],
     title: 'Poverty incidence',
     short: 'poverty',
     unit: (v) => `${v.toFixed(1)}%`,
@@ -86,7 +87,6 @@ const SCALE: Record<Metric, Scale> = {
   density: {
     breaks: [100, 300, 1000, 5000],
     ticks: ['100', '300', '1,000', '5,000'],
-    labels: ['Under 100', '100–300', '300–1,000', '1,000–5,000', '5,000 and over'],
     title: 'People per km²',
     short: 'density',
     unit: (v) => fmt.format(Math.round(v)),
@@ -240,7 +240,7 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
     Promise.all([loadDoc(), loadFac()]).then(async ([d, f]) => {
       const sh = shownFacilities(f);
       if (f?.kinds.includes('hospitals')) {
-        const b = quintileBreaks(Object.entries(f.towns).map(([c, row]) => { const pop = d.towns[c]?.[0]; return pop ? ((countOf(row, 'amenities') ?? 0) / pop) * 1e4 : 0; }));
+        const b = quintileBreaks(Object.entries(f.towns).flatMap(([c, row]) => { const pop = d.towns[c]?.[0], n = countOf(row, 'amenities'); return pop && n != null ? [(n / pop) * 1e4] : []; }));
         if (b) SCALE.amenities = facilityScale(b, SCALE.amenities.title, SCALE.amenities.short);
       }
       if (sh.length) { setShown(sh); setMetric('schools'); }
@@ -343,15 +343,15 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
       const level = hit.source === 'provinces' ? 'province' : 'town';
       const sc = SCALE[mt];
       const figure = v == null
-        ? `<span class="pc-tip-none">${mt === 'poverty' ? 'No PSA estimate' : mt === 'crime' ? 'No CrimeWatch figure for this region' : 'No census figure'}</span>`
-        : mt === 'crime' ? `<b>${sc.unit(v)}</b> index crimes per 100,000 <span class="pc-tip-none">(whole region, ${esc(CRIME?.period ?? '')})</span>`
-        : mt === 'poverty' ? `<b>${sc.unit(v)}</b> poverty${hit.a.year ? `, ${hit.a.year}` : ''}${level === 'province' ? ' (town average)' : ''}`
-        : mt === 'density' ? `<b>${sc.unit(v)}</b> people per km²`
-        : `<b>${sc.unit(v)}</b> ${sc.short} per 10,000 people <span class="pc-tip-none">(${fmt.format(facCount(hit.a, mt) ?? 0)} mapped)</span>`;
+        ? `<span class="pc-tip-none">${esc(mt === 'poverty' ? t('No PSA estimate') : mt === 'crime' ? t('No CrimeWatch figure for this region') : t('No census figure'))}</span>`
+        : mt === 'crime' ? `${esc(t('{v} index crimes per 100,000', { v: '\u0000' })).replace('\u0000', `<b>${sc.unit(v)}</b>`)} <span class="pc-tip-none">(${esc(t('whole region, {period}', { period: CRIME?.period ?? '' }))})</span>`
+        : mt === 'poverty' ? `<b>${sc.unit(v)}</b> ${esc(t('poverty'))}${hit.a.year ? `, ${hit.a.year}` : ''}${level === 'province' ? ` (${esc(t('town average'))})` : ''}`
+        : mt === 'density' ? `<b>${sc.unit(v)}</b> ${esc(t('people per km²'))}`
+        : `${esc(t('{v} {what} per 10,000 people', { v: '\u0000', what: t(sc.short) })).replace('\u0000', `<b>${sc.unit(v)}</b>`)} <span class="pc-tip-none">(${esc(t('{n} mapped', { n: fmt.format(facCount(hit.a, mt) ?? 0) }))})</span>`;
       tip.setLngLat(e.lngLat).setHTML(
         `<div class="pc-tip-name">${esc(hit.a.name)}</div>` +
         `<div class="pc-tip-row"><span class="pc-tip-sw" style="background:${colorOf(v, mt)}"></span><span>${figure}</span></div>` +
-        `<div class="pc-tip-hint">${mt === 'crime' ? 'PNP publishes crime by region only' : level === 'province' ? 'Click to see its towns' : 'Click for census figures and area reports'}</div>`,
+        `<div class="pc-tip-hint">${esc(mt === 'crime' ? t('PNP publishes crime by region only') : level === 'province' ? t('Click to see its towns') : t('Click for census figures and area reports'))}</div>`,
       ).addTo(m);
     });
     m.getCanvas().addEventListener('mouseleave', unhover);
@@ -401,7 +401,7 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
   // crime is a dependency because loading it fills the module-level CRIME that value() reads.
   const ranked = useMemo(() => (level ?? []).map((a) => ({ a, v: value(a, metric) })).sort((x, y) => (y.v ?? -1) - (x.v ?? -1) || x.a.name.localeCompare(y.a.name)), [level, metric, crime]);
   const crimeRows = useMemo(() => (crime && typeof crime === 'object'
-    ? Object.entries(crime.layer.regions).map(([psgc, v]) => ({ psgc, v, name: crime.names[psgc] ?? psgc })).sort((x, y) => y.v - x.v) : []), [crime]);
+    ? Object.entries(crime.layer.regions).map(([psgc, v]) => ({ psgc, v, name: crime.names[psgc] ?? psgc })).sort((x, y) => geoRank(x.psgc) - geoRank(y.psgc)) : []), [crime]);
   const max = Math.max(...ranked.map((r) => r.v ?? 0), 1);
   const headline = selected ? { pop: selected.pop, km2: selected.km2, pi: selected.pi, year: selected.year, cover: selected.cover } : doc && provinces ? { pop: doc.national[0], km2: provinces.reduce((t, p) => t + p.km2, 0) } : null;
   const scale = SCALE[metric];
@@ -420,71 +420,74 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
     <div className="grid h-full grid-cols-[minmax(0,1fr)_clamp(420px,34vw,520px)] max-lg:grid-cols-[minmax(0,1fr)_380px] max-md:flex max-md:h-auto max-md:flex-col">
       <div className="relative min-h-0 max-md:h-[62svh] max-md:min-h-[380px]">
         {/* MapLibre makes its container position: relative, so the absolute box wraps it. */}
-        <div className="absolute inset-0"><div ref={el} className="h-full w-full" role="img" aria-label={`Map of the Philippines shaded by ${scale.title.toLowerCase()}${selected ? `, showing the towns of ${selected.name}` : ', by province'}. The list beside it has the same figures.`} /></div>
+        <div className="absolute inset-0"><div ref={el} className="h-full w-full" role="img" aria-label={selected
+          ? t('Map of the Philippines shaded by {what}, showing the towns of {place}. The list beside it has the same figures.', { what: t(scale.title).toLowerCase(), place: selected.name })
+          : t('Map of the Philippines shaded by {what}, by province. The list beside it has the same figures.', { what: t(scale.title).toLowerCase() })} /></div>
         {/* right-14 keeps the layer row clear of the zoom buttons; on a phone the row scrolls sideways. */}
         <div className="pointer-events-none absolute left-3 right-14 top-3 flex flex-col items-start gap-2 max-md:left-2 max-md:right-12 max-md:top-2">
           <fieldset ref={tabs} onScroll={edge} className={`pointer-events-auto m-0 flex min-w-0 max-w-full overflow-x-auto overscroll-x-contain border border-ed-ink bg-ed-paper p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${more ? '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]' : ''}`}>
-            <legend className="sr-only">Shade the map by</legend>
+            <legend className="sr-only">{t('Shade the map by')}</legend>
             {([...shown, 'crime', 'density'] as Metric[]).map((k) => (
-              <label key={k} className={`shrink-0 cursor-pointer px-3 py-1.5 text-[13px] font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ed-navy ${metric === k ? 'bg-ed-navy-ink text-white' : 'text-ed-ink hover:bg-ed-navy-tint'}`}>
+              <label key={k} className={`relative shrink-0 cursor-pointer px-3 py-1.5 text-[13px] font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ed-navy ${metric === k ? 'bg-ed-navy-ink text-white' : 'text-ed-ink hover:bg-ed-navy-tint'}`}>
                 <input type="radio" name="metric" value={k} checked={metric === k} onChange={(e) => { setMetric(k); e.currentTarget.parentElement?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }} className="sr-only" />
-                {LABEL[k]}
+                {t(LABEL[k])}
               </label>
             ))}
           </fieldset>
           {actions && <div className="pointer-events-auto">{actions}</div>}
         </div>
         <Legend metric={metric} />
-        <p className="absolute bottom-1 right-2 m-0 text-[10px] text-ed-ink-3">Boundaries: NAMRIA, PSA via OCHA</p>
-        {!provinces && !error && <div className="absolute inset-0 grid place-items-center"><Loading>Loading the map…</Loading></div>}
+        <p className="absolute bottom-1 right-2 m-0 text-[10px] text-ed-ink-3">{t('Boundaries: NAMRIA, PSA via OCHA')}</p>
+        {!provinces && !error && <div className="absolute inset-0 grid place-items-center"><Loading>{t('Loading the map…')}</Loading></div>}
       </div>
 
       <aside aria-labelledby="explore-h" className="flex min-h-0 flex-col border-l border-ed-rule bg-ed-paper max-md:border-l-0 max-md:border-t">
         <div className="border-b border-ed-rule px-5 pb-4 pt-5">
-          <nav aria-label="Map level" className="mb-2 font-sans-ed text-[13px] text-ed-ink-3">
+          <nav aria-label={t('Map level')} className="mb-2 font-sans-ed text-[13px] text-ed-ink-3">
             {selected ? (
-              <button type="button" onClick={() => setSelected(null)} className="cursor-pointer border-0 bg-transparent p-0 text-ed-navy underline underline-offset-2 hover:text-ed-navy-ink">← All of the Philippines</button>
-            ) : <span>All provinces and districts</span>}
+              <button type="button" onClick={() => setSelected(null)} className="cursor-pointer border-0 bg-transparent p-0 text-ed-navy underline underline-offset-2 hover:text-ed-navy-ink">← {t('All of the Philippines')}</button>
+            ) : <span>{t('All provinces and districts')}</span>}
           </nav>
-          <h2 id="explore-h" className="m-0 font-serif-ed text-[24px] font-bold leading-tight tracking-[-0.01em] text-ed-ink">{selected ? selected.name : 'Philippines'}</h2>
+          <h2 id="explore-h" className="m-0 font-serif-ed text-[24px] font-bold leading-tight tracking-[-0.01em] text-ed-ink">{selected ? selected.name : t('Philippines')}</h2>
           {headline && (
             <dl className="m-0 mt-4 grid grid-cols-3 gap-3">
-              <Tile label="People, 2020" value={headline.pop != null ? compact(headline.pop) : '–'} />
-              <Tile label="Per km²" value={headline.pop != null && headline.km2 ? fmt.format(Math.round(headline.pop / headline.km2)) : '–'} />
-              {selected ? <Tile label={`Poverty${selected.year ? `, ${selected.year}` : ''}`} value={selected.pi != null ? `${selected.pi.toFixed(1)}%` : '–'} />
-                : <Tile label="Provinces" value={String(provinces?.length ?? '–')} />}
+              <Tile label={t('People, 2020')} value={headline.pop != null ? compact(headline.pop) : '–'} />
+              <Tile label={t('Per km²')} value={headline.pop != null && headline.km2 ? fmt.format(Math.round(headline.pop / headline.km2)) : '–'} />
+              {selected ? <Tile label={`${t('Poverty')}${selected.year ? `, ${selected.year}` : ''}`} value={selected.pi != null ? `${selected.pi.toFixed(1)}%` : '–'} />
+                : <Tile label={t('Provinces & districts')} value={String(provinces?.length ?? '–')} />}
             </dl>
           )}
           {selected && selected.pi != null && (
             <p className="m-0 mt-3 text-[12px] leading-snug text-ed-ink-3">
-              Poverty is the average of PSA’s town estimates weighted by population{selected.cover != null && selected.cover < 1 ? `, covering ${Math.round(selected.cover * 100)}% of residents (highly urbanised cities only have 2018 figures)` : ''}.
+              {selected.cover != null && selected.cover < 1
+                ? t('Poverty is the average of PSA’s town estimates weighted by population, covering {pct}% of residents (highly urbanised cities only have 2018 figures).', { pct: Math.round(selected.cover * 100) })
+                : t('Poverty is the average of PSA’s town estimates weighted by population.')}
             </p>
           )}
           {selected && (
             <p className="m-0 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
-              <Link href={placesUrl(selected.region, selected.id)} className="text-ed-navy underline underline-offset-2">{selected.name} in the places directory</Link>
-              <a href={regionUrl(selected.region)} className="text-ed-navy underline underline-offset-2">Regional crime on CrimeWatch ↗</a>
+              <Link href={placesUrl(selected.region, selected.id)} className="text-ed-navy underline underline-offset-2">{t('{place} in the places directory', { place: selected.name })}</Link>
+              <a href={regionUrl(selected.region)} className="text-ed-navy underline underline-offset-2">{t('Regional crime on CrimeWatch')} ↗</a>
             </p>
           )}
         </div>
 
         <div className="flex items-baseline justify-between px-5 pb-2 pt-4">
-          <h3 className="m-0 font-mono-ed text-[10px] font-medium uppercase tracking-[0.16em] text-ed-ink-3">{metric === 'crime' ? 'Regions' : selected ? 'Cities and municipalities' : 'Provinces and districts'}, by {SCALE[metric].short}</h3>
+          <h3 className="m-0 font-mono-ed text-[10px] font-medium uppercase tracking-[0.16em] text-ed-ink-3">{metric === 'crime' ? t('Regions, north to south') : t(selected ? 'Cities and municipalities, by {what}' : 'Provinces and districts, by {what}', { what: t(SCALE[metric].short) })}</h3>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 max-md:max-h-[420px]">
-          {error && <Note tone="error">Couldn’t load the map data: {error}</Note>}
-          {!error && !level && <Loading>{selected ? 'Loading towns…' : 'Loading…'}</Loading>}
+          {error && <Note tone="error">{t('Couldn’t load the map data: {error}', { error })}</Note>}
+          {!error && !level && <Loading>{selected ? t('Loading towns…') : t('Loading…')}</Loading>}
           {metric === 'crime' && (
-            crime === 'error' ? <Note tone="error">Couldn’t load crime figures from CrimeWatch. <a href={CW} className="text-ed-navy underline">Open CrimeWatch ↗</a></Note>
-            : crime === 'loading' || !crime ? <Loading>Loading crime figures from CrimeWatch…</Loading>
+            crime === 'error' ? <Note tone="error">{t('Couldn’t load crime figures from CrimeWatch.')} <a href={CW} className="text-ed-navy underline">{t('Open CrimeWatch')} ↗</a></Note>
+            : crime === 'loading' || !crime ? <Loading>{t('Loading crime figures from CrimeWatch…')}</Loading>
             : <CrimeList rows={crimeRows} here={selected?.region} max={Math.max(...crimeRows.map((r) => r.v), 1)} />
           )}
           {level && metric !== 'crime' && (
-            <ol className="m-0 list-none p-0">
-              {ranked.map(({ a, v }, i) => {
+            <ul className="m-0 list-none p-0">
+              {ranked.map(({ a, v }) => {
                 const label = (
                   <span className="flex items-center gap-3">
-                    <span className="w-6 shrink-0 text-right font-mono-ed text-[11px] tabular-nums text-ed-ink-3">{v == null ? '' : i + 1}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="min-w-0 truncate">{a.name}</span>
@@ -506,19 +509,21 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
                   </li>
                 );
               })}
-            </ol>
+            </ul>
           )}
         </div>
         <div className="border-t border-ed-rule px-5 py-3">
           {metric === 'crime' && (
             <div className="mb-2 text-[12px] leading-snug text-ed-ink-3">
-              <p className="m-0">{crime && typeof crime === 'object' ? `${crime.layer.label} (${crime.layer.unit}), ${crime.layer.period}${crime.layer.national != null ? `; Philippines ${SCALE.crime.unit(crime.layer.national)}` : ''}. ` : ''}The PNP publishes crime by region only, so every province in a region shares its colour. Recorded crime also depends on how often crimes are reported.</p>
-              <p className="m-0 mt-2 text-[14px]"><a href={CW} className="font-semibold text-ed-navy underline underline-offset-2">Explore crime trends on CrimeWatch ↗</a></p>
+              <p className="m-0">{crime && typeof crime === 'object' ? `${t(crime.layer.label)} (${t(crime.layer.unit)}), ${crime.layer.period}${crime.layer.national != null ? `; ${t('Philippines {v}', { v: SCALE.crime.unit(crime.layer.national) })}` : ''}. ` : ''}{t('The PNP publishes crime by region only, so every province in a region shares its colour. Recorded crime also depends on how often crimes are reported.')}</p>
+              <p className="m-0 mt-2 text-[14px]"><a href={CW} className="font-semibold text-ed-navy underline underline-offset-2">{t('Explore crime trends on CrimeWatch')} ↗</a></p>
             </div>
           )}
-          {metric === 'schools' && <p className="m-0 mb-2 text-[12px] leading-snug text-ed-ink-3">School campuses mapped in OpenStreetMap per 10,000 residents. City schools are larger, so cities rank lower here; rural towns are mapped less thoroughly.</p>}
-          {metric === 'amenities' && <p className="m-0 mb-2 text-[12px] leading-snug text-ed-ink-3">Health facilities, pharmacies, markets, supermarkets, banks, police and fire stations per 10,000 residents. Health facilities come from the UP WebGIS list; the rest are mapped in OpenStreetMap, which is thinner in rural towns.</p>}
-          {(metric === 'hospitals' || metric === 'health') && <p className="m-0 mb-2 text-[12px] leading-snug text-ed-ink-3">{metric === 'hospitals' ? 'Facilities named hospital, medical center or infirmary' : 'Hospitals, rural health units and barangay health stations'} per 10,000 residents, from the UP WebGIS facility list. Not a measure of beds or quality.</p>}
+          {metric === 'schools' && <p className="m-0 mb-2 text-[12px] leading-snug text-ed-ink-3">{t('School campuses mapped in OpenStreetMap per 10,000 residents. City schools are larger, so cities rank lower here; rural towns are mapped less thoroughly.')}</p>}
+          {metric === 'amenities' && <p className="m-0 mb-2 text-[12px] leading-snug text-ed-ink-3">{t('Health facilities, pharmacies, markets, supermarkets, banks, police and fire stations per 10,000 residents. Health facilities come from the UP WebGIS list; the rest are mapped in OpenStreetMap, which is thinner in rural towns.')}</p>}
+          {(metric === 'hospitals' || metric === 'health') && <p className="m-0 mb-2 text-[12px] leading-snug text-ed-ink-3">{metric === 'hospitals'
+            ? t('Facilities named hospital, medical center or infirmary per 10,000 residents, from the UP WebGIS facility list. Not a measure of beds or quality.')
+            : t('Hospitals, rural health units and barangay health stations per 10,000 residents, from the UP WebGIS facility list. Not a measure of beds or quality.')}</p>}
           <SourceLine sources={metric === 'crime' ? [CW_SRC, BOUNDARY_SRC] : metric === 'poverty' ? [SAE_SRC, BOUNDARY_SRC] : metric === 'density' ? [CENSUS_SRC, BOUNDARY_SRC] : metric === 'schools' ? [OSM_SRC, CENSUS_SRC, BOUNDARY_SRC] : metric === 'amenities' ? [HEALTH_SRC, OSM_SRC, CENSUS_SRC, BOUNDARY_SRC] : [HEALTH_SRC, CENSUS_SRC, BOUNDARY_SRC]} />
         </div>
       </aside>
@@ -528,22 +533,24 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
 
 function Legend({ metric }: { metric: Metric }) {
   const s = SCALE[metric];
+  const last = s.ticks.length - 1;
+  const labels = [t('Under {v}', { v: s.ticks[0] }), ...s.ticks.slice(1).map((x, i) => `${s.ticks[i]}–${x}`), t('{v} and over', { v: s.ticks[last] })];
   return (
     <figure className="absolute bottom-6 left-3 m-0 w-[272px] border border-ed-rule bg-ed-paper/95 px-3.5 pb-3 pt-2.5 text-ed-ink shadow-[0_2px_10px_rgb(12_27_51/0.08)] backdrop-blur-sm max-md:bottom-5 max-md:left-2 max-md:w-[calc(100%-16px)]">
-      <figcaption className="font-mono-ed text-[10px] font-medium uppercase tracking-[0.14em] text-ed-ink-3">{s.title}</figcaption>
-      <div className="mt-2 flex gap-[2px]" role="list" aria-label="Colour scale">
-        {s.labels.map((l, i) => (
-          <span key={l} role="listitem" aria-label={l} title={l} className={`h-2.5 flex-1 ${i === 0 ? 'rounded-l-full' : ''} ${i === s.labels.length - 1 ? 'rounded-r-full' : ''}`} style={{ background: COLORS[i] }} />
+      <figcaption className="font-mono-ed text-[10px] font-medium uppercase tracking-[0.14em] text-ed-ink-3">{t(s.title)}</figcaption>
+      <div className="mt-2 flex gap-[2px]" role="list" aria-label={t('Colour scale')}>
+        {labels.map((l, i) => (
+          <span key={l} role="listitem" aria-label={l} title={l} className={`h-2.5 flex-1 ${i === 0 ? 'rounded-l-full' : ''} ${i === labels.length - 1 ? 'rounded-r-full' : ''}`} style={{ background: COLORS[i] }} />
         ))}
       </div>
       <div aria-hidden="true" className="relative mt-1 h-4 font-sans-ed text-[11px] tabular-nums text-ed-ink-2">
         {s.ticks.map((t, i) => (
-          <span key={t} className="absolute -translate-x-1/2" style={{ left: `${((i + 1) / s.labels.length) * 100}%` }}>{t}</span>
+          <span key={t} className="absolute -translate-x-1/2" style={{ left: `${((i + 1) / labels.length) * 100}%` }}>{t}</span>
         ))}
       </div>
       <p className="m-0 mt-1.5 flex items-center gap-1.5 text-[11px] text-ed-ink-3">
-        <span aria-hidden="true" className="inline-block h-2.5 w-4 rounded-full" style={{ background: NO_DATA }} />No figure
-        {metric === 'crime' && <a href={CW} className="ml-auto font-medium text-ed-navy underline underline-offset-2">Data: CrimeWatch ↗</a>}
+        <span aria-hidden="true" className="inline-block h-2.5 w-4 rounded-full" style={{ background: NO_DATA }} />{t('No figure')}
+        {metric === 'crime' && <a href={CW} className="ml-auto font-medium text-ed-navy underline underline-offset-2">{t('Data: CrimeWatch')} ↗</a>}
       </p>
     </figure>
   );
@@ -552,16 +559,15 @@ function Legend({ metric }: { metric: Metric }) {
 /** Crime is region-level: rank the regions, each linking to its CrimeWatch page. */
 function CrimeList({ rows, here, max }: { rows: { psgc: string; name: string; v: number }[]; here?: string; max: number }) {
   return (
-    <ol className="m-0 list-none p-0">
-      {rows.map((r, i) => (
+    <ul className="m-0 list-none p-0">
+      {rows.map((r) => (
         <li key={r.psgc} className="border-b border-ed-rule">
           <a href={regionUrl(r.psgc)} aria-current={r.psgc === here ? 'true' : undefined}
             className={`block px-2 py-2 text-[14px] text-ed-ink no-underline hover:bg-ed-navy-tint focus-visible:bg-ed-navy-tint ${r.psgc === here ? 'bg-ed-navy-tint' : ''}`}>
             <span className="flex items-center gap-3">
-              <span className="w-6 shrink-0 text-right font-mono-ed text-[11px] tabular-nums text-ed-ink-3">{i + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate">{r.name}{r.psgc === here && <span className="ml-2 font-mono-ed text-[10px] uppercase tracking-[0.12em] text-ed-ink-3">this region</span>}</span>
+                  <span className="min-w-0 truncate">{r.name}{r.psgc === here && <span className="ml-2 font-mono-ed text-[10px] uppercase tracking-[0.12em] text-ed-ink-3">{t('this region')}</span>}</span>
                   <span className="shrink-0 font-medium tabular-nums text-ed-ink">{SCALE.crime.unit(r.v)} <span aria-hidden="true" className="text-ed-ink-3">↗</span></span>
                 </span>
                 <span aria-hidden="true" className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-ed-paper-3">
@@ -572,7 +578,7 @@ function CrimeList({ rows, here, max }: { rows: { psgc: string; name: string; v:
           </a>
         </li>
       ))}
-    </ol>
+    </ul>
   );
 }
 
