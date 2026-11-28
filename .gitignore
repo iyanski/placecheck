@@ -38,3 +38,6 @@ public/data/*.old-*/
 
 # Vercel build output (npm run build:vercel) and project link
 .vercel
+
+# share image previews (npm run og:preview)
+og-preview/

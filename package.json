@@ -12,13 +12,18 @@
     "preview": "vite preview",
     "mcp:dev": "tsx mcp/dev.ts",
     "mcp:stdio": "tsx mcp/stdio.ts",
+    "og:preview": "tsx og/preview.ts",
     "test": "vitest run",
     "typecheck": "tsc -b",
     "data": "node scripts/build-data.mjs"
   },
   "dependencies": {
+    "@fontsource/figtree": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
     "@mapbox/vector-tile": "^3.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@resvg/resvg-wasm": "^2.6.2",
     "@tailwindcss/vite": "^4.3.5",
     "@turf/boolean-point-in-polygon": "^7.4.0",
     "@turf/helpers": "^7.4.0",
@@ -27,6 +32,7 @@
     "pmtiles": "^4.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "satori": "^0.63.2",
     "tailwindcss": "^4.3.5",
     "topojson-client": "^3.1.0",
     "zod": "^4.6.7"

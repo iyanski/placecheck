@@ -51,8 +51,16 @@ if (!/<!-- seo:[\s\S]*?<!-- \/seo -->/.test(template) || !template.includes('<di
   console.error('build-seo: dist/index.html is missing the <!-- seo --> block or the empty #root'); process.exit(1);
 }
 
+// On Vercel (PLACECHECK_OG, set by build-vercel) each place page gets its own share image from the
+// /og function; elsewhere every page uses the static public/og.png.
+const ogImage = (path) => {
+  if (!process.env.PLACECHECK_OG) return '/og.png';
+  const codes = path.match(/^\/places\/((?:\d{10}\/){1,3})$/)?.[1];
+  return codes ? `/og/places/${codes.replace(/\/$/, '')}.png` : '/og/home.png';
+};
+
 function head({ title, description, path, noindex, jsonld = [] }) {
-  const img = abs('/og.png');
+  const img = abs(ogImage(path));
   const tags = [
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(description)}" />`,
@@ -65,9 +73,9 @@ function head({ title, description, path, noindex, jsonld = [] }) {
     `<meta property="og:description" content="${esc(description)}" />`,
     SITE && `<meta property="og:url" content="${esc(abs(path))}" />`,
     `<meta property="og:image" content="${esc(img)}" />`,
-    `<meta property="og:image:width" content="1200" />`,
-    `<meta property="og:image:height" content="630" />`,
-    `<meta property="og:image:alt" content="PlaceCheck: area reports for any address in the Philippines" />`,
+    `<meta property="og:image:width" content="2400" />`,
+    `<meta property="og:image:height" content="1260" />`,
+    `<meta property="og:image:alt" content="${esc(path.startsWith('/places/') && path !== '/places/' ? `${title.split(' · ')[0]}: population, schools and amenities on PlaceCheck` : 'PlaceCheck: What’s it like to live here? Search any address in the Philippines.')}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(title)}" />`,
     `<meta name="twitter:description" content="${esc(description)}" />`,
