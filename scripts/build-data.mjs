@@ -444,7 +444,8 @@ async function buildFacilitiesFile(manifest) {
 // ---- health facilities near a point --------------------------------------------------------
 
 async function buildHealthFile(manifest) {
-  // The report's Hospitals and clinics section reads these cells around its point. Run with:
+  // The report's Hospitals and clinics section reads these cells around its point. Part of the default
+  // run (the 9 MB source is downloaded once and rebuilt only when it changes). Alone:
   //   npm run data -- health            (add --force to download a fresh copy of the source)
   // The source's licence is still being confirmed with BetterGov.PH, so these files are not listed
   // as an Open data download.
@@ -646,7 +647,7 @@ if (!only || only === 'map') await run('map', buildMapFile);
 if (!only || only === 'places') await run('places', buildPlacesFile);
 if (only === 'facilities') await run('facilities', buildFacilitiesFile);
 if (only === 'air') await run('air', buildAirFile);
-if (only === 'health') await run('health', buildHealthFile);
+if (!only || only === 'health') await run('health', buildHealthFile);
 
 if (Object.values(results).includes('updated')) {
   manifest.generated = new Date().toISOString();

@@ -401,7 +401,7 @@ function Transport({ parts }: { parts: ReportParts }) {
 }
 
 const AMENITY_GROUPS: [PoiGroup, string][] = [
-  ['health', 'Hospitals and clinics'], ['pharmacy', 'Pharmacies'], ['market', 'Public markets'], ['supermarket', 'Supermarkets'],
+  ['pharmacy', 'Pharmacies'], ['market', 'Public markets'], ['supermarket', 'Supermarkets'],
   ['mall', 'Malls'], ['bank', 'Banks'], ['worship', 'Places of worship'],
   ['police', 'Police stations'], ['fire', 'Fire stations'], ['food', 'Restaurants and cafés'],
 ];
@@ -432,7 +432,7 @@ function Amenities({ parts }: { parts: ReportParts }) {
           </div>
         )}
       </Async>
-      <Note>{t('OpenStreetMap coverage varies a lot by area. Sari-sari stores and barangay health stations are often unmapped outside big cities.')}</Note>
+      <Note>{t('OpenStreetMap coverage varies a lot by area. Sari-sari stores are often unmapped outside big cities.')}</Note>
     </Section>
   );
 }

@@ -106,7 +106,7 @@ export const ceb: Record<string, string> = {
   "Type": "Matang",
   "Count": "Ihap",
   "Nearest": "Labing duol",
-  "OpenStreetMap coverage varies a lot by area. Sari-sari stores and barangay health stations are often unmapped outside big cities.": "Dako ang kalainan sa sakop sa OpenStreetMap matag lugar. Kasagaran dili na-mapa ang mga sari-sari store ug barangay health station gawas sa dagkong dakbayan.",
+  "OpenStreetMap coverage varies a lot by area. Sari-sari stores are often unmapped outside big cities.": "Dako ang kalainan sa sakop sa OpenStreetMap matag lugar. Kasagaran dili na-mapa ang mga sari-sari store gawas sa dagkong dakbayan.",
   "Schools": "Mga eskwelahan",
   "Basic education": "Batakang edukasyon",
   "Higher education": "Mas taas nga edukasyon",

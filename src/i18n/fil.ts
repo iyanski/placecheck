@@ -106,7 +106,7 @@ export const fil: Record<string, string> = {
   "Type": "Uri",
   "Count": "Bilang",
   "Nearest": "Pinakamalapit",
-  "OpenStreetMap coverage varies a lot by area. Sari-sari stores and barangay health stations are often unmapped outside big cities.": "Malaki ang pagkakaiba ng saklaw ng OpenStreetMap sa bawat lugar. Madalas hindi naka-mapa ang mga sari-sari store at barangay health station sa labas ng malalaking lungsod.",
+  "OpenStreetMap coverage varies a lot by area. Sari-sari stores are often unmapped outside big cities.": "Malaki ang pagkakaiba ng saklaw ng OpenStreetMap sa bawat lugar. Madalas hindi naka-mapa ang mga sari-sari store sa labas ng malalaking lungsod.",
   "Schools": "Mga paaralan",
   "Basic education": "Batayang edukasyon",
   "Higher education": "Mas mataas na edukasyon",
