@@ -10,6 +10,7 @@ import { povertyFor, type Poverty } from './poverty';
 import { housingFor, type Housing } from './housing';
 import { airFor, type Air } from './air';
 import { liveAirAt, type LiveAir } from './waqi';
+import { healthNear, type HealthNearby } from './health';
 
 export type Loadable<T> = { state: 'loading' } | { state: 'ok'; value: T } | { state: 'error'; error: string };
 
@@ -17,6 +18,7 @@ export type ReportParts = {
   areas: Loadable<AreaChain | null>;
   hazards: Loadable<HazardResult[]>;
   pois: Loadable<Poi[]>;
+  health: Loadable<HealthNearby>;
   crime: Loadable<Metric[]>;
   population: Loadable<PopRow | undefined>;
   census: Loadable<BgyCensus | undefined>;
@@ -27,7 +29,7 @@ export type ReportParts = {
 };
 
 export const emptyReport = (): ReportParts => ({
-  areas: { state: 'loading' }, hazards: { state: 'loading' }, pois: { state: 'loading' },
+  areas: { state: 'loading' }, hazards: { state: 'loading' }, pois: { state: 'loading' }, health: { state: 'loading' },
   crime: { state: 'loading' }, population: { state: 'loading' }, census: { state: 'loading' }, poverty: { state: 'loading' }, housing: { state: 'loading' }, air: { state: 'loading' }, liveAir: { state: 'loading' },
 });
 
@@ -37,6 +39,7 @@ const settle = <T>(p: Promise<T>, set: (l: Loadable<T>) => void) =>
 export function loadReport(p: LngLat, onUpdate: (patch: Partial<ReportParts>) => void): void {
   settle(hazardsAt(p), (hazards) => onUpdate({ hazards }));
   settle(poisAround(p), (pois) => onUpdate({ pois }));
+  settle(healthNear(p), (health) => onUpdate({ health }));
   settle(liveAirAt(p), (liveAir) => onUpdate({ liveAir }));
   const areas = locate(p);
   settle(areas, (a) => onUpdate({ areas: a }));

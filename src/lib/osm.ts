@@ -106,35 +106,61 @@ function distanceTo(p: LngLat, geom: GeoJSON.Geometry): number {
 
 const SKIP_LAYERS = new Set(['buildings', 'waterways', 'populated_places']);
 
+/**
+ * Decoded z12 tiles, shared by poisAround and healthAround so the wider health search doesn't fetch
+ * the same tiles again (a city tile can be several MB). Keeps the most recent few.
+ */
+const tileCache = new Map<string, Promise<VectorTile | null>>();
+const TILE_CACHE_MAX = 16;
+
+function tileAt(x: number, y: number): Promise<VectorTile | null> {
+  const key = `${x}/${y}`;
+  let p = tileCache.get(key);
+  if (p) { tileCache.delete(key); tileCache.set(key, p); return p; } // most recently used last
+  p = archive.getZxy(Z, x, y).then((res) => (res ? new VectorTile(new PbfReader(new Uint8Array(res.data))) : null));
+  p.catch(() => tileCache.delete(key)); // don't keep failures
+  tileCache.set(key, p);
+  while (tileCache.size > TILE_CACHE_MAX) tileCache.delete(tileCache.keys().next().value!);
+  return p;
+}
+
+/** Features near p, in tiles within radiusM, that keep(group, distance) accepts; nearest first, one per OSM object. */
+async function collect(p: LngLat, radiusM: number, layers: (name: string) => boolean, keep: (g: PoiGroup, d: number) => boolean): Promise<Poi[]> {
+  const seen = new Map<string, Poi>();
+  await Promise.all(tilesAround(p, radiusM).map(async ([x, y]) => {
+    const vt = await tileAt(x, y);
+    if (!vt) return;
+    for (const [layerName, layer] of Object.entries(vt.layers)) {
+      if (!layers(layerName)) continue;
+      for (let i = 0; i < layer.length; i++) {
+        const f = layer.feature(i);
+        const tags = f.properties as Tags;
+        const group = groupOf(layerName, tags);
+        if (!group) continue;
+        const geom = toLngLat(f, x, y);
+        const distance = distanceTo(p, geom);
+        if (!keep(group, distance)) continue;
+        // One OSM object can sit in several layers (a bank is also a POI) and on both sides of a tile edge.
+        const id = String(tags.id ?? `${layerName}/${f.id}`);
+        const prev = seen.get(id);
+        if (prev && prev.distance <= distance) continue;
+        seen.set(id, { id, ...anchor(geom), name: tags.name, tags, group, distance });
+      }
+    }
+  }));
+  return [...seen.values()].sort((a, b) => a.distance - b.distance);
+}
+
 export async function poisAround(p: LngLat): Promise<Poi[]> {
   const key = `osm:${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
-  return cached(key, async () => {
-    const seen = new Map<string, Poi>();
-    await Promise.all(tilesAround(p, RADIUS_M).map(async ([x, y]) => {
-      const res = await archive.getZxy(Z, x, y);
-      if (!res) return;
-      const vt = new VectorTile(new PbfReader(new Uint8Array(res.data)));
-      for (const [layerName, layer] of Object.entries(vt.layers)) {
-        if (SKIP_LAYERS.has(layerName)) continue;
-        for (let i = 0; i < layer.length; i++) {
-          const f = layer.feature(i);
-          const tags = f.properties as Tags;
-          const group = groupOf(layerName, tags);
-          if (!group) continue;
-          const geom = toLngLat(f, x, y);
-          const distance = distanceTo(p, geom);
-          const limit = group === 'road_major' || group === 'nightlife' ? NOISE_RADIUS_M : group === 'airport' ? Infinity : RADIUS_M;
-          if (distance > limit) continue;
-          // One OSM object can sit in several layers (a bank is also a POI) and on both sides of a tile edge.
-          const id = String(tags.id ?? `${layerName}/${f.id}`);
-          const prev = seen.get(id);
-          if (prev && prev.distance <= distance) continue;
-          seen.set(id, { id, ...anchor(geom), name: tags.name, tags, group, distance });
-        }
-      }
-    }));
-    return [...seen.values()].sort((a, b) => a.distance - b.distance);
-  });
+  return cached(key, () => collect(p, RADIUS_M, (l) => !SKIP_LAYERS.has(l), (group, distance) =>
+    distance <= (group === 'road_major' || group === 'nightlife' ? NOISE_RADIUS_M : group === 'airport' ? Infinity : RADIUS_M)));
+}
+
+/** Hospitals and clinics mapped in OpenStreetMap within radiusM (wider than the walking radius: people travel further for care). */
+export async function healthAround(p: LngLat, radiusM: number): Promise<Poi[]> {
+  const key = `osm-health:${radiusM}:${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
+  return cached(key, () => collect(p, radiusM, (l) => l === 'health_facilities', (group, distance) => group === 'health' && distance <= radiusM));
 }
 
 // ---- Derived summaries ----------------------------------------------------------

@@ -8,6 +8,7 @@ import { by, nearest, noiseEstimate, RADIUS_M, type Poi, type PoiGroup } from '.
 import { regionUrl, placeUrl, type Metric, type PopRow } from '../src/lib/crimewatch';
 import { LOW_PRECISION_CV, type Poverty } from '../src/lib/poverty';
 import type { Housing } from '../src/lib/housing';
+import { HEALTH_RADIUS_M, HOSPITAL_SEARCH_M, type HealthFacility, type HealthNearby } from '../src/lib/health';
 import type { BgyCensus } from '../src/lib/census';
 import { per10k, type FacilityView, type Facilities } from '../src/lib/facilities';
 import { goodOrFair, PM25_GUIDE, type Air } from '../src/lib/air';
@@ -42,6 +43,21 @@ export function amenities(pois: Poi[]) {
 export function schools(pois: Poi[], max = 10) {
   const list = (g: PoiGroup) => by(pois, g).slice(0, max).map(poiRef);
   return { radiusM: RADIUS_M, basic: { count: by(pois, 'school').length, nearest: list('school') }, higher: { count: by(pois, 'college').length, nearest: list('college') } };
+}
+
+const healthRef = (f: HealthFacility) => ({
+  name: f.name, kind: f.kind, distanceM: m(f.distance), ...(f.ownership && { ownership: f.ownership }), ...(f.speciality && { speciality: f.speciality }),
+  lat: round(f.lat, 6), lon: round(f.lon, 6),
+});
+
+export function health(h: HealthNearby, max = 15) {
+  return {
+    radiusM: HEALTH_RADIUS_M,
+    nearestHospital: h.nearestHospital ? healthRef(h.nearestHospital) : null,
+    counts: h.counts,
+    nearest: h.list.slice(0, max).map(healthRef),
+    note: `Hospitals, clinics, birthing homes, health centres (rural health units) and barangay health stations within ${HEALTH_RADIUS_M / 1000} km, from UP WebGIS critical facilities and OpenStreetMap merged; nearestHospital looks up to ${HOSPITAL_SEARCH_M / 1000} km. Kind is read from the name and OSM tags. ownership is given only when known (OSM operator type, LGU-run health centres and stations, or a provincial, district, city or municipal hospital name). Listings can be out of date; no bed counts, emergency rooms or opening hours.`,
+  };
 }
 
 export function transport(pois: Poi[]) {
