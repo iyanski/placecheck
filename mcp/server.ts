@@ -7,6 +7,8 @@ import { reportFor } from '../src/lib/report';
 import { inPhilippines } from '../src/lib/geocode';
 import { povertyFor } from '../src/lib/poverty';
 import { housingFor } from '../src/lib/housing';
+import { airForTown } from '../src/lib/air';
+import { liveAirEnabled } from '../src/lib/waqi';
 import { facilitiesFor, loadFacilityDocs } from '../src/lib/facilities';
 import { regionalCrime, populationFor } from '../src/lib/crimewatch';
 import { censusIndex } from '../src/lib/directory';
@@ -19,7 +21,7 @@ import * as S from './summaries';
 export const VERSION = '0.1.0';
 
 const INSTRUCTIONS = `PlaceCheck answers "what is it like to live here?" for any address in the Philippines, with every figure traced to an open source.
-- For an address or landmark, call get_area_report with the address (or lat/lon). It covers schools, amenities and transport within 1 km, noise, the barangay's population, poverty, housing prices, facilities in the city, flood/landslide/storm-surge hazards at the point and regional crime.
+- For an address or landmark, call get_area_report with the address (or lat/lon). It covers schools, amenities and transport within 1 km, noise, the barangay's population, poverty, housing prices, facilities in the city, air quality over the last 12 months, flood/landslide/storm-surge hazards at the point and regional crime.
 - For a named city, municipality, province, region or barangay without an address, call search_places, then get_place_profile with its PSGC code.
 - Crime data stops at the region (that is all the PNP publishes). Cite sources and caveats when you relay figures, and lead with schools, amenities and transport before hazards and crime.`;
 
@@ -58,7 +60,7 @@ export function createServer(): McpServer {
 
   server.registerTool('get_area_report', {
     title: 'Area report for an address or point',
-    description: 'Everything PlaceCheck knows about one spot in the Philippines: schools, amenities and transport within 1 km (OpenStreetMap), a noise estimate, the 2020 census for its barangay, city poverty incidence (PSA), BSP housing prices, facility counts for the city, Project NOAH flood/landslide/debris-flow/storm-surge hazard at the exact point, and regional crime (CrimeWatch). Pass either an address or lat and lon. Takes a few seconds; sections that fail are listed under `unavailable`.',
+    description: 'Everything PlaceCheck knows about one spot in the Philippines: schools, amenities and transport within 1 km (OpenStreetMap), a noise estimate, the 2020 census for its barangay, city poverty incidence (PSA), BSP housing prices, facility counts for the city, air quality over the last 12 months (OpenWeather, modelled, nearest sampled point within 25 km) and, where configured, the nearest monitoring station’s live reading (WAQI), Project NOAH flood/landslide/debris-flow/storm-surge hazard at the exact point, and regional crime (CrimeWatch). Pass either an address or lat and lon. Takes a few seconds; sections that fail are listed under `unavailable`.',
     inputSchema: {
       address: z.string().min(2).max(300).optional().describe('Address or landmark; the best match is used'),
       lat: z.number().min(4).max(22).optional(),
@@ -85,6 +87,8 @@ export function createServer(): McpServer {
     const pov = S.take(parts.poverty, 'poverty', errors);
     const home = S.take(parts.housing, 'housing', errors);
     const crime = S.take(parts.crime, 'crime', errors);
+    const airQ = S.take(parts.air, 'air quality', errors);
+    const live = S.take(parts.liveAir, 'live air quality', errors);
     if (parts.hazards.state === 'error') errors.hazards = S.publicError(parts.hazards.error);
     else if (parts.hazards.state === 'ok' && parts.hazards.value.every((h) => h.error)) errors.hazards = 'The hazard maps did not respond';
     const fac = chain.municity
@@ -103,6 +107,8 @@ export function createServer(): McpServer {
       poverty: S.poverty(pov),
       housing: S.housing(home),
       cityFacilities: S.facilities(fac),
+      airQuality: S.air(airQ) ?? (parts.air.state === 'ok' ? { note: 'No air quality point within 25 km; the dataset covers about 140 places, mostly cities.' } : undefined),
+      ...(liveAirEnabled() && { airQualityNow: S.liveAir(live) ?? (parts.liveAir.state === 'ok' ? { note: 'No monitoring station reports within 25 km right now.' } : undefined) }),
       hazards: S.hazards(parts.hazards),
       crime: S.crime(crime, chain.region),
       ...(Object.keys(errors).length && { unavailable: errors }),
@@ -130,7 +136,7 @@ export function createServer(): McpServer {
 
   server.registerTool('get_place_profile', {
     title: 'Profile of a city, municipality, province, region or barangay',
-    description: 'Area-wide figures for a PSGC code (from search_places): population and age (2020 census), poverty incidence, BSP housing prices, counts of schools, hospitals, health facilities and shops per 10,000 people compared with the province and the Philippines, and regional crime. For a barangay, its census figures within its city. No point-level hazards or walking-distance amenities; use get_area_report for an address.',
+    description: 'Area-wide figures for a PSGC code (from search_places): population and age (2020 census), poverty incidence, BSP housing prices, counts of schools, hospitals, health facilities and shops per 10,000 people compared with the province and the Philippines, air quality for a city or municipality the air quality dataset samples, and regional crime. For a barangay, its census figures within its city. No point-level hazards or walking-distance amenities; use get_area_report for an address.',
     inputSchema: { psgc: z.string().regex(/^\d{9,10}$/).describe('9 or 10-digit PSGC code') },
     annotations: READ_ONLY,
   }, async ({ psgc }) => {
@@ -141,7 +147,7 @@ export function createServer(): McpServer {
     const town = p.municity;
     const province = p.province && { psgc: p.province.psgc, name: p.province.name };
 
-    const [crime, pov, home, fac, census, cw, popDocs] = await Promise.all([
+    const [crime, pov, home, fac, census, cw, popDocs, airQ] = await Promise.all([
       soft('crime', () => regionalCrime(p.region.psgc)),
       town ? soft('poverty', () => povertyFor(town.psgc)) : undefined,
       town ? soft('housing', () => housingFor(town.psgc)) : undefined,
@@ -149,6 +155,7 @@ export function createServer(): McpServer {
       town ? soft('people', () => censusDoc(town.psgc)) : undefined,
       town ? soft('population growth', () => populationFor({ region: asArea(p.region, 'region'), province: p.province && asArea(p.province, 'province'), municity: asArea(town, 'municity') } as AreaChain)) : undefined,
       p.level === 'province' || p.level === 'region' ? soft('people', () => Promise.all([loadFacilityDocs(), censusIndex()])) : undefined,
+      p.level === 'municity' ? soft('air quality', () => airForTown(p.psgc)) : undefined,
     ]);
 
     let people: unknown;
@@ -177,6 +184,7 @@ export function createServer(): McpServer {
       facilities: S.facilities(fac),
       poverty: S.poverty(pov) ?? provincePoverty,
       housing: S.housing(home),
+      airQuality: S.air(airQ),
       crime: S.crime(crime, p.region),
       ...(Object.keys(errors).length && { unavailable: errors }),
       sources: S.SOURCES,
@@ -209,6 +217,7 @@ export function createServer(): McpServer {
       'OpenStreetMap coverage is thorough in large cities and patchy elsewhere, so a short list can mean unmapped, not absent.',
       'Census figures are from May 2020. Poverty estimates are PSA small area estimates (2018 to 2023). Housing prices are BSP figures for five broad areas.',
       'Hazards are Project NOAH maps; earthquake, liquefaction and volcanic hazards are not included.',
+      'Air quality is OpenWeather’s modelled hourly air quality for about 140 sampled points (mostly cities), not ground monitor readings; places more than 25 km from a point have none.',
       'Simplified boundaries can place a point near a border in the neighbouring barangay.',
     ],
     geocoder: geocoderName(),

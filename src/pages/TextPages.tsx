@@ -1,5 +1,6 @@
 // Static content pages: Methodology, Data sources, Open data, AI assistants (MCP), About, Privacy, Accessibility.
 import type { ComponentType, ReactNode } from 'react';
+import { liveAirEnabled } from '../lib/waqi';
 import { Link } from '../lib/router';
 import { DATA_BASE } from '../lib/census';
 import { CW } from '../lib/crimewatch';
@@ -81,6 +82,7 @@ function Methodology() {
       </Part>
       <Part id="figures" title="Each section">
         <p><strong>Environment.</strong> Project NOAH hazard polygons for flood (5, 25 and 100-year rain return periods), landslide, debris flow and storm surge (advisory levels 1 to 4) are tested against the exact point. “None mapped” means no NOAH polygon covers the point, not that it is safe.</p>
+        <p><strong>Air quality.</strong> Hourly air quality from the OpenWeather Air Pollution API, collected by BwandoWando for about 140 points named after Philippine cities and published on Kaggle. PlaceCheck summarises the last twelve complete months: the share of hours at each of OpenWeather’s five index levels (Good to Very poor, set mostly by PM2.5), mean PM2.5 against the DENR yearly guideline (25 µg/m³) and the WHO guideline (5 µg/m³), and the clearest and haziest months. The figures are modelled, not measured by ground monitors, and the model works at a scale of tens of kilometres, so neighbouring towns often share figures. Some of the dataset’s points were geocoded to a same-named place elsewhere (its “Antipolo” is in Nueva Ecija), so each point is placed by its coordinates and named after the city or municipality it falls in. A report uses the point in its own city or municipality, else the nearest one within 25 km, and says how far away it is. Where enabled, a “Right now” block adds the current reading of the nearest monitoring station within 25 km from the World Air Quality Index Project, fetched live and never stored (its terms forbid caching); that index uses the US EPA scale (0 to 500), which is different from OpenWeather’s 1 to 5 levels.</p>
         <p><strong>Crime.</strong> CrimeWatch’s regional indicators: index crime rate, murder rate, peace and order crime rate, clearance efficiency and the share who feel safe, each with the national figure. The PNP publishes no open crime data below the region. For the full series, crime types and how each rate is calculated, see <a href={`${CW}/methodology/`} className="text-ed-navy underline underline-offset-2">CrimeWatch’s methodology</a> and its <a href={`${CW}/regions/`} className="text-ed-navy underline underline-offset-2">region pages</a>.</p>
         <p><strong>People.</strong> The 2020 census by barangay and single year of age. Median age is interpolated from single-year counts. City totals add up their barangays; 2024 city population comes from CrimeWatch’s PSA-based table.</p>
         <p><strong>Transport, amenities and schools.</strong> OpenStreetMap features within 1 km, measured in a straight line. Schools count campuses (amenity tags), not individual buildings. OpenStreetMap is detailed in large cities and patchy elsewhere.</p>
@@ -118,6 +120,8 @@ const SOURCES: { name: string; href: string; publisher: string; used: string; le
   { name: 'Small Area Poverty Estimates', href: 'https://psa.gov.ph/statistics/poverty-sae/stat-tables', publisher: 'Philippine Statistics Authority', used: 'Affluence', level: 'City/municipality', licence: 'PSA terms', vintage: '2018, 2021 and 2023' },
   { name: 'Critical facilities', href: 'https://huggingface.co/datasets/bettergovph/critical-facilities', publisher: 'UP WebGIS, via BetterGov.PH', used: 'Hospitals, rural health units and barangay health stations per city', level: 'Point, counted per city', licence: 'Being confirmed with BetterGov.PH', vintage: '2026 extract' },
   { name: 'Residential Property Price Index', href: 'https://www.bsp.gov.ph/Media_And_Research/RPPI/RPPI-Report-2026-Q1.pdf', publisher: 'Bangko Sentral ng Pilipinas', used: 'Housing', level: 'Five areas (NCR, Balance GMA, Metro Cebu, Metro Mindanao, other)', licence: 'BSP terms', vintage: 'Q1 2026' },
+  { name: 'World Air Quality Index (live)', href: 'https://aqicn.org/api/', publisher: 'World Air Quality Index Project, from government and other monitoring networks', used: 'Air quality right now, when enabled', level: 'Nearest station within 25 km', licence: 'WAQI API terms: live use only, no caching, attribution required', vintage: 'Live' },
+  { name: 'Philippine Cities Air Quality Index Data', href: 'https://www.kaggle.com/datasets/bwandowando/philippine-cities-air-quality-index-data-2026', publisher: 'OpenWeather Air Pollution API, collected by BwandoWando on Kaggle', used: 'Air quality', level: 'About 140 points, modelled', licence: 'ODbL (© OpenWeather); Kaggle copy CC0', vintage: 'Last 12 complete months' },
 ];
 
 function Sources() {
@@ -159,6 +163,7 @@ function OpenData() {
           <li>Census 2020 by barangay: one file per city or municipality, about 9 MB in all. Open a city in the <Link href="/places/">Places directory</Link> or fetch it by PSGC code, below.</li>
           <li><a href={`${DATA_BASE}/poverty/sae.json`} download>Poverty incidence, 2018 to 2023</a> (one file, about 220 KB): PSA small area estimates for every city and municipality, keyed by current PSGC code.</li>
           <li><a href={`${DATA_BASE}/housing/rppi.json`} download>Property prices, Q1 2026</a> (about 6 KB): BSP median prices and price change for its five areas, and which area each city or municipality belongs to.</li>
+          <li><a href={`${DATA_BASE}/air/aqi.json`} download>Air quality, last 12 months</a> (about 50 KB): for each point OpenWeather’s data samples, its city or municipality, the share of hours at each air quality level, mean PM2.5, PM10, NO₂, O₃, SO₂ and CO, and PM2.5 by month.</li>
         </ul>
       </Part>
       <Part id="api" title="Static JSON paths">
@@ -175,6 +180,7 @@ function OpenData() {
         </TableWrap>
       </Part>
       <Part id="licence" title="Licence and credit">
+        <p>The air quality file is an adapted database of OpenWeather data and is shared under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>: credit “Air quality data © OpenWeather” and PlaceCheck, and share changes under the same licence.</p>
         <p>Census files are derived from the PSA 2020 Census of Population and Housing as published on HDX under CC BY. Credit the PSA as the source and PlaceCheck for the conversion. Codes were updated to the 2026 PSGC as described in the <Link href="/methodology/">methodology</Link>.</p>
       </Part>
     </Page>
@@ -184,7 +190,7 @@ function OpenData() {
 // ---- AI assistants (MCP) -----------------------------------------------------------------
 
 const TOOLS: [string, string][] = [
-  ['get_area_report', 'Everything for one address or point: schools, amenities and transport within 1 km, a noise estimate, the barangay’s 2020 census, city poverty, BSP housing prices, facility counts for the city, Project NOAH hazards at the exact point and regional crime.'],
+  ['get_area_report', 'Everything for one address or point: schools, amenities and transport within 1 km, a noise estimate, the barangay’s 2020 census, city poverty, BSP housing prices, facility counts for the city, air quality over the last 12 months, Project NOAH hazards at the exact point and regional crime.'],
   ['geocode_address', 'Turns an address, landmark or pasted coordinates into map points, with how precisely each one pins the address.'],
   ['search_places', 'Finds regions, provinces, cities, municipalities and barangays by name and returns their PSGC codes. “San Isidro, Nueva Ecija” narrows by province; “Lahug, Cebu City” finds a barangay.'],
   ['get_place_profile', 'Area-wide figures for any PSGC code, from region down to barangay: population and ages, poverty, housing prices, facilities per 10,000 people compared with the province and the country, and regional crime.'],
@@ -291,7 +297,7 @@ function Privacy() {
         <p>Address searches are sent to {googleEnabled ? <><strong>Google Maps</strong> (as you type, for suggestions), or to </> : null}<strong>Nominatim</strong>, the OpenStreetMap geocoder, to find coordinates. Their privacy policies apply: <Ext href="https://policies.google.com/privacy">Google</Ext>, <Ext href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap Foundation</Ext>.</p>
       </Part>
       <Part id="data" title="Loading a report">
-        <p>Your browser fetches map tiles and data files directly from their hosts: Hugging Face (hazards, OpenStreetMap), GitHub (boundaries and map label fonts), CrimeWatch, BetterGov.PH (footer logo), {googleEnabled ? 'Google Maps' : 'OpenStreetMap tile servers'} and this site. Each host sees your IP address and the area being loaded, as with any website.</p>
+        <p>Your browser fetches map tiles and data files directly from their hosts: Hugging Face (hazards, OpenStreetMap), GitHub (boundaries and map label fonts), CrimeWatch, BetterGov.PH (footer logo), {googleEnabled ? 'Google Maps' : 'OpenStreetMap tile servers'}{liveAirEnabled() ? ', the World Air Quality Index Project (the report’s point, rounded to about 1 km, to find the nearest air monitoring station)' : ''} and this site. Each host sees your IP address and the area being loaded, as with any website.</p>
       </Part>
       <Part id="analytics" title="Visit statistics">
         <p>We count visits with <strong>Google Analytics</strong>, loaded through <strong>Google Tag Manager</strong>, but only if you say yes. On your first visit a small bar asks; you can change your answer at any time with <strong>Cookie settings</strong> in the footer. Your choice is kept in your browser, not on a server.</p>

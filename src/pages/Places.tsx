@@ -9,13 +9,15 @@ import { fmt } from '../lib/format';
 import { povertyFor, type Poverty } from '../lib/poverty';
 import { housingFor, type Housing } from '../lib/housing';
 import { HOUSING_LEDE, HousingStats } from '../components/HousingStats';
+import { airForTown, type Air } from '../lib/air';
+import { AIR_LEDE, AirStats } from '../components/AirStats';
 import { POVERTY_LEDE, PovertyStats } from '../components/PovertyStats';
 import { pageMeta, placeMeta, useMeta } from '../lib/seo';
 import { currentLocale, t } from '../i18n';
 import { tr } from '../i18n/rich';
 import { Link } from '../lib/router';
 import { placesUrl, reportUrl } from '../lib/urls';
-import { BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
+import { AIR_SRC, BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
 import { facilitiesFor, loadFacilityDocs, type FacDoc, type FacilityLevel } from '../lib/facilities';
 import { FACILITY_LEDE, FacilityStats } from '../components/FacilityStats';
 import { CrimeStats, CrimeWatchLink } from '../components/Report';
@@ -303,20 +305,21 @@ type BgyRow = DirEntry & { pop?: CensusDoc['barangays'][string] };
 function CityBody({ chain }: { chain: AreaChain }) {
   const city = chain.municity!;
   const data = useLoad(async () => {
-    const [bgys, census, cw, poverty, housing] = await Promise.all([
+    const [bgys, census, cw, poverty, housing, air] = await Promise.all([
       barangays(city.psgc).catch((): DirEntry[] => []),
       barangayCensus(chain).catch((): BgyCensus | undefined => undefined),
       populationFor(chain).catch((): PopRow | undefined => undefined),
       povertyFor(city.psgc).catch((): Poverty | undefined => undefined),
       housingFor(city.psgc).catch((): Housing | undefined => undefined),
+      airForTown(city.psgc).catch((): Air | undefined => undefined),
     ]);
     const doc = census ? await fetchDoc(city.psgc) : undefined;
-    return { bgys: bgys.map((b): BgyRow => ({ ...b, pop: doc?.barangays[b.psgc] })), census, cw, doc, poverty, housing };
+    return { bgys: bgys.map((b): BgyRow => ({ ...b, pop: doc?.barangays[b.psgc] })), census, cw, doc, poverty, housing, air };
   }, [city.psgc]);
   return (
     <>
       <Async value={data} loading={t('Loading census and barangays')}>
-        {({ bgys, census, cw, doc, poverty, housing }) => {
+        {({ bgys, census, cw, doc, poverty, housing, air }) => {
           const tot = census?.city;
           const ranked = [...bgys].filter((b) => b.pop).sort((a, b) => b.pop!.total - a.pop!.total);
           return (
@@ -346,6 +349,12 @@ function CityBody({ chain }: { chain: AreaChain }) {
               {housing && (
                 <Section id="housing" title={t('Housing')} status="context" meta={`${housing.area.name}, BSP ${housing.quarter}`} sources={[RPPI_SRC]} lede={t(HOUSING_LEDE)}>
                   <HousingStats h={housing} place={city.name} />
+                </Section>
+              )}
+
+              {air && (
+                <Section id="air" title={t('Air quality')} status="context" meta={t('Modelled for {place}, not measured', { place: city.name })} sources={[AIR_SRC]} lede={t(AIR_LEDE)}>
+                  <AirStats air={air} here={city.name} />
                 </Section>
               )}
 

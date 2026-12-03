@@ -35,6 +35,12 @@
   --color-hz-1: #fff1b8;
   --color-hz-2: #ffb35c;
   --color-hz-3: #c8102e;
+  /* OpenWeather air quality index 1-5; always paired with the level name */
+  --color-aq-1: #5e9e6e;
+  --color-aq-2: #b9d98c;
+  --color-aq-3: #ffd166;
+  --color-aq-4: #ff9a4d;
+  --color-aq-5: #c8102e;
 }
 
 html { font-family: var(--font-sans-ed); -webkit-font-smoothing: antialiased; }
