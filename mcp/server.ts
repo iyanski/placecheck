@@ -60,7 +60,7 @@ export function createServer(): McpServer {
 
   server.registerTool('get_area_report', {
     title: 'Area report for an address or point',
-    description: 'Everything PlaceCheck knows about one spot in the Philippines: schools, amenities and transport within 1 km (OpenStreetMap), a noise estimate, the 2020 census for its barangay, city poverty incidence (PSA), BSP housing prices, facility counts for the city, air quality over the last 12 months (OpenWeather, modelled, nearest sampled point within 25 km) and, where configured, the nearest monitoring station’s live reading (WAQI), Project NOAH flood/landslide/debris-flow/storm-surge hazard at the exact point, and regional crime (CrimeWatch). Pass either an address or lat and lon. Takes a few seconds; sections that fail are listed under `unavailable`.',
+    description: 'Everything PlaceCheck knows about one spot in the Philippines: schools, amenities and transport within 1 km (OpenStreetMap), hospitals, clinics and health centres within 2 km with the nearest hospital (UP WebGIS and OpenStreetMap), a noise estimate, the 2020 census for its barangay, city poverty incidence (PSA), BSP housing prices, facility counts for the city, air quality over the last 12 months (OpenWeather, modelled, nearest sampled point within 25 km) and, where configured, the nearest monitoring station’s live reading (WAQI), Project NOAH flood/landslide/debris-flow/storm-surge hazard at the exact point, and regional crime (CrimeWatch). Pass either an address or lat and lon. Takes a few seconds; sections that fail are listed under `unavailable`.',
     inputSchema: {
       address: z.string().min(2).max(300).optional().describe('Address or landmark; the best match is used'),
       lat: z.number().min(4).max(22).optional(),
@@ -82,6 +82,7 @@ export function createServer(): McpServer {
     const chain = S.take(parts.areas, 'location', errors);
     if (!chain) return fail(errors.location ?? 'This point is outside Philippine boundaries.');
     const pois = S.take(parts.pois, 'nearby', errors);
+    const care = S.take(parts.health, 'hospitals and clinics', errors);
     const census = S.take(parts.census, 'people', errors);
     const cwPop = S.take(parts.population, 'population growth', errors);
     const pov = S.take(parts.poverty, 'poverty', errors);
@@ -100,6 +101,7 @@ export function createServer(): McpServer {
       location: S.location(chain),
       ...(site && { placecheckUrl: `${site}/?${new URLSearchParams({ q: place?.label ?? `${point.lat}, ${point.lon}`, lat: point.lat.toFixed(6), lon: point.lon.toFixed(6) })}` }),
       schools: pois && S.schools(pois),
+      healthCare: care && S.health(care),
       amenities: pois && S.amenities(pois),
       transport: pois && S.transport(pois),
       noise: pois && S.noise(pois),

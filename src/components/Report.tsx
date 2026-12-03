@@ -6,7 +6,9 @@ import type { Place } from '../lib/geocode';
 import { HAZARD_LAYERS, type HazardLevel, type HazardResult } from '../lib/hazards';
 import { by, nearest, noiseEstimate, RADIUS_M, type Poi, type PoiGroup } from '../lib/osm';
 import { placeUrl, regionUrl, type Metric } from '../lib/crimewatch';
-import { AIR_SRC, WAQI_SRC, BOUNDARY_SRC, CW_SRC, NOAH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
+import { AIR_SRC, WAQI_SRC, BOUNDARY_SRC, CW_SRC, HEALTH_SRC, NOAH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
+import { HEALTH_RADIUS_M } from '../lib/health';
+import { HealthNotes, HealthStats, HealthTable } from './HealthSection';
 import { AIR_LEDE, AirStats, LiveAirNow } from './AirStats';
 import { liveAirEnabled } from '../lib/waqi';
 import { HOUSING_LEDE, HousingStats } from './HousingStats';
@@ -24,7 +26,7 @@ const GoogleMapView = lazy(() => import('./GoogleMapView'));
 
 const NAV = [
   ['air', 'Air quality'], ['environment', 'Environment'], ['crime', 'Crime'], ['people', 'People'], ['transport', 'Transport'],
-  ['amenities', 'Amenities'], ['schools', 'Schools'], ['noise', 'Noise'], ['affluence', 'Affluence'], ['housing', 'Housing'],
+  ['amenities', 'Amenities'], ['schools', 'Schools'], ['health', 'Hospitals and clinics'], ['noise', 'Noise'], ['affluence', 'Affluence'], ['housing', 'Housing'],
 ] as const;
 
 /** Google map when Google supplies the search (its terms require it), MapLibre + OSM otherwise or if Google fails. */
@@ -64,8 +66,9 @@ export function Report({ place, parts }: { place: Place; parts: ReportParts }) {
               </div>
               <Glance parts={parts} />
             </div>
-            {/* What people look for first (schools, shops, transport), then the area, then risks. */}
+            {/* What people look for first (schools, health care, shops, transport), then the area, then risks. */}
             <Schools parts={parts} />
+            <Health parts={parts} />
             <Amenities parts={parts} />
             <Transport parts={parts} />
             <People parts={parts} chain={chain} />
@@ -387,7 +390,6 @@ function Transport({ parts }: { parts: ReportParts }) {
             <StatGrid>
               <Stat label={t('Nearest rail')} value={rail[0] ? metres(rail[0].distance) : t('None mapped')} hint={rail[0]?.name ?? within()} />
               <Stat label={t('Bus stops')} value={bus.length} hint={bus[0] ? nearestHint(bus[0].distance) : t('mapped nearby')} />
-              <Stat label={t('Hospitals and clinics')} value={by(all, 'health').length} hint={by(all, 'health')[0] ? nearestHint(by(all, 'health')[0].distance) : t('mapped nearby')} />
               <Stat label={t('Ferry terminals')} value={ferry.length} hint={ferry[0] ? nearestHint(ferry[0].distance) : t('mapped nearby')} />
             </StatGrid>
           );
@@ -447,6 +449,23 @@ function Schools({ parts }: { parts: ReportParts }) {
         )}
       </Async>
       <Note>{t('Not yet: public or private status, enrolment and results from the DepEd school masterlist, which isn’t published as open data.')}</Note>
+    </Section>
+  );
+}
+
+function Health({ parts }: { parts: ReportParts }) {
+  return (
+    <Section id="health" title={t('Hospitals and clinics')} status="live" meta={t('Mapped within {d}', { d: metres(HEALTH_RADIUS_M) })} sources={[HEALTH_SRC, OSM_SRC]}
+      lede={t('Hospitals, clinics, birthing homes, rural health units and barangay health stations close by, nearest first.')}>
+      <Async value={parts.health} loading={t('Finding hospitals and clinics')}>
+        {(h) => (
+          <>
+            <HealthStats h={h} />
+            <HealthTable h={h} />
+          </>
+        )}
+      </Async>
+      <HealthNotes />
     </Section>
   );
 }

@@ -35,6 +35,7 @@ import { buildMapDoc } from './lib/mapdata.mjs';
 import { BOUNDARY_BASE } from './lib/hierarchy.mjs';
 import { LEVELS, createAccumulator, kaggleSlug, mislabelled, monthsEnding, summarise } from './lib/air.mjs';
 import { KINDS, PH_BBOX, Z, breaks, countFacilities, countHealth, locator, tileX, tileY } from './lib/facilities.mjs';
+import { CELL_DEG, healthCells } from './lib/health.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const RAW = join(ROOT, 'data/raw');
@@ -440,6 +441,46 @@ async function buildFacilitiesFile(manifest) {
   return 'updated';
 }
 
+// ---- health facilities near a point --------------------------------------------------------
+
+async function buildHealthFile(manifest) {
+  // The report's Hospitals and clinics section reads these cells around its point. Run with:
+  //   npm run data -- health            (add --force to download a fresh copy of the source)
+  // The source's licence is still being confirmed with BetterGov.PH, so these files are not listed
+  // as an Open data download.
+  const raw = join(RAW, HEALTH.file);
+  if (FORCE && existsSync(raw)) renameSync(raw, raw + '.old');
+  await download(HEALTH.url, raw);
+  const sha = await sha256(raw);
+  const prev = manifest.datasets.health_points;
+  if (prev?.sha256 === sha && !FORCE && existsSync(join(OUT, 'health/index.json'))) {
+    console.log('health: source unchanged since the last build; nothing to do (use --force to rebuild)');
+    return 'unchanged';
+  }
+  const records = JSON.parse(readFileSync(raw, 'utf8'));
+  const { cells, kept, skipped } = healthCells(Array.isArray(records) ? records : records.features ?? []);
+  // About 20,000 hospitals, rural health units and barangay health stations.
+  check('health: facilities', kept, [10_000, 60_000]);
+  const keys = Object.keys(cells).sort();
+  const built = new Date().toISOString();
+  const tmp = join(OUT, 'health.tmp');
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(join(tmp, 'cells'), { recursive: true });
+  for (const k of keys) writeFileSync(join(tmp, 'cells', `${k}.json`), JSON.stringify(cells[k]));
+  writeFileSync(join(tmp, 'index.json'), JSON.stringify({
+    source: 'UP WebGIS critical facilities, via BetterGov.PH critical-facilities',
+    sourceUrl: HEALTH.page,
+    built,
+    cellDeg: CELL_DEG,
+    note: 'Health facilities (hospitals, rural health units, barangay health stations) as [name, lon, lat], in cells/{x}_{y}.json where x = floor(lon / cellDeg) and y = floor(lat / cellDeg). Licence being confirmed with BetterGov.PH.',
+    cells: keys,
+  }));
+  swapInto(tmp, join(OUT, 'health'));
+  manifest.datasets.health_points = { title: 'UP WebGIS critical facilities (health), via BetterGov.PH', page: HEALTH.page, file: `data/raw/${HEALTH.file}`, sha256: sha, built, output: 'health/', cells: keys.length, facilities: kept, skipped };
+  console.log(`health: ${kept.toLocaleString('en')} facilities in ${keys.length} cells (${skipped} duplicates or unusable records skipped)`);
+  return 'updated';
+}
+
 // ---- air quality ----------------------------------------------------------------------------
 
 const AIR = {
@@ -605,6 +646,7 @@ if (!only || only === 'map') await run('map', buildMapFile);
 if (!only || only === 'places') await run('places', buildPlacesFile);
 if (only === 'facilities') await run('facilities', buildFacilitiesFile);
 if (only === 'air') await run('air', buildAirFile);
+if (only === 'health') await run('health', buildHealthFile);
 
 if (Object.values(results).includes('updated')) {
   manifest.generated = new Date().toISOString();
