@@ -6,7 +6,9 @@ import type { Place } from '../lib/geocode';
 import { HAZARD_LAYERS, type HazardLevel, type HazardResult } from '../lib/hazards';
 import { by, nearest, noiseEstimate, RADIUS_M, type Poi, type PoiGroup } from '../lib/osm';
 import { placeUrl, regionUrl, type Metric } from '../lib/crimewatch';
-import { BOUNDARY_SRC, CW_SRC, NOAH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
+import { AIR_SRC, WAQI_SRC, BOUNDARY_SRC, CW_SRC, NOAH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
+import { AIR_LEDE, AirStats, LiveAirNow } from './AirStats';
+import { liveAirEnabled } from '../lib/waqi';
 import { HOUSING_LEDE, HousingStats } from './HousingStats';
 import { POVERTY_LEDE, PovertyStats } from './PovertyStats';
 import { Link } from '../lib/router';
@@ -21,7 +23,7 @@ const MapView = lazy(() => import('./MapView'));
 const GoogleMapView = lazy(() => import('./GoogleMapView'));
 
 const NAV = [
-  ['environment', 'Environment'], ['crime', 'Crime'], ['people', 'People'], ['transport', 'Transport'],
+  ['air', 'Air quality'], ['environment', 'Environment'], ['crime', 'Crime'], ['people', 'People'], ['transport', 'Transport'],
   ['amenities', 'Amenities'], ['schools', 'Schools'], ['noise', 'Noise'], ['affluence', 'Affluence'], ['housing', 'Housing'],
 ] as const;
 
@@ -70,6 +72,7 @@ export function Report({ place, parts }: { place: Place; parts: ReportParts }) {
             <Affluence parts={parts} chain={chain} />
             <Housing parts={parts} chain={chain} />
             <Noise parts={parts} />
+            <AirQuality parts={parts} chain={chain} />
             <Environment parts={parts} />
             <Crime parts={parts} chain={chain} />
           </div>
@@ -154,6 +157,32 @@ const groupLabel = (g: PoiGroup) => t(({ rail: 'rail station', bus: 'bus stop', 
 const within = () => t('within {d}', { d: metres(RADIUS_M) });
 const nearestHint = (d: number) => t('nearest {d}', { d: metres(d) });
 
+// ---- Air quality ------------------------------------------------------------------
+
+function AirQuality({ parts, chain }: { parts: ReportParts; chain: AreaChain | null }) {
+  const air = parts.air.state === 'ok' ? parts.air.value : undefined;
+  const here = chain?.barangay ? barangayTitle(chain.barangay.name) : chain?.municity?.name ?? t('This place');
+  return (
+    <Section id="air" title={t('Air quality')} status={air || parts.air.state !== 'ok' ? 'context' : 'gap'}
+      meta={air ? (air.sameTown ? t('Modelled for {place}, not measured', { place: air.point.town ?? '' }) : t('Nearest point, {km} away', { km: `${air.km.toFixed(0)} km` })) : t('Modelled, not measured')}
+      sources={parts.liveAir.state === 'ok' && parts.liveAir.value ? [AIR_SRC, WAQI_SRC] : [AIR_SRC]} lede={t(AIR_LEDE)}>
+      {liveAirEnabled() && parts.liveAir.state !== 'error' && (
+        <Async value={parts.liveAir} loading={t('Checking the nearest monitoring station')}>
+          {(live) => (live ? <LiveAirNow live={live} /> : <Note>{t('No monitoring station reports within 25 km of here right now.')}</Note>)}
+        </Async>
+      )}
+      <Async value={parts.air} loading={t('Loading air quality')}>
+        {(a) => (a ? (
+          <>
+            {liveAirEnabled() && <p className="m-0 font-mono-ed text-[11px] font-medium uppercase tracking-[0.14em] text-ed-ink-3">{t('Last 12 months')}</p>}
+            <AirStats air={a} here={here} />
+          </>
+        ) : <Note>{t('There is no air quality point within 25 km of here yet. The dataset covers about 140 places, mostly cities.')}</Note>)}
+      </Async>
+    </Section>
+  );
+}
+
 // ---- Environment ------------------------------------------------------------------
 
 function Environment({ parts }: { parts: ReportParts }) {
@@ -164,7 +193,7 @@ function Environment({ parts }: { parts: ReportParts }) {
       </Async>
       <Note>
         {t('“None mapped” means no NOAH hazard area covers this point. NOAH maps are province-level studies, so it is not a guarantee of safety.')}{' '}
-        {tr('Earthquake, liquefaction and volcanic hazards are on {link}, which has no open API yet. Air quality is not included yet.', { link: <a className="underline hover:text-ed-navy" href="https://hazardhunter.georisk.gov.ph/" target="_blank" rel="noreferrer">PHIVOLCS HazardHunterPH</a> })}
+        {tr('Earthquake, liquefaction and volcanic hazards are on {link}, which has no open API yet.', { link: <a className="underline hover:text-ed-navy" href="https://hazardhunter.georisk.gov.ph/" target="_blank" rel="noreferrer">PHIVOLCS HazardHunterPH</a> })}
       </Note>
     </Section>
   );

@@ -64,7 +64,7 @@ It is a static site with no backend. Hazards, map features, boundaries and crime
 | Area | What it offers |
 |---|---|
 | **Address search** | Google Places autocomplete when a key is configured, Nominatim otherwise; pasted `lat, lon` works too. The report flags street- or area-level matches. |
-| **Area report** | Environment, crime, people, transport, amenities, schools, noise, affluence and housing, each tagged *Open data*, *Wider area*, *Estimate* or *Not yet available*, with an at-a-glance summary and a map of the boundary and nearby facilities. |
+| **Area report** | Environment, air quality, crime, people, transport, amenities, schools, noise, affluence and housing, each tagged *Open data*, *Wider area*, *Estimate* or *Not yet available*, with an at-a-glance summary and a map of the boundary and nearby facilities. |
 | **Places directory** | Region → province or NCR district → city or municipality, with nested PSGC URLs (`/places/0700000000/0702200000/0731100000/`). City pages show census figures, regional crime and a sortable table of every barangay, each linking to its report. |
 | **Open data** | The converted census as static JSON by PSGC code, plus a city-level index. |
 | **Trust pages** | Methodology, data sources, privacy, accessibility and about, each with an on-page contents list. |
@@ -114,12 +114,15 @@ flowchart LR
 | [Small Area Poverty Estimates](https://psa.gov.ph/statistics/poverty-sae/stat-tables) | PSA | Affluence (poverty incidence, 2018 to 2023) | City/municipality | PSA terms |
 | [Residential Property Price Index](https://www.bsp.gov.ph/Media_And_Research/RPPI/RPPI-Report-2026-Q1.pdf) | Bangko Sentral ng Pilipinas | Housing (median prices, Q1 2026) | Five BSP areas | BSP terms |
 | [Critical facilities](https://huggingface.co/datasets/bettergovph/critical-facilities) | UP WebGIS, via BetterGov.PH | Hospitals and health facilities per city | Point, city | Licence to confirm |
+| [World Air Quality Index](https://aqicn.org/api/) (optional, live) | WAQI Project, from monitoring networks | Air quality right now at the nearest station | Station within 25 km | WAQI API terms (live only, attribution) |
+| [Philippine Cities Air Quality Index Data](https://www.kaggle.com/datasets/bwandowando/philippine-cities-air-quality-index-data-2026) | OpenWeather Air Pollution API, collected by BwandoWando on Kaggle | Air quality (last 12 months, hourly) | About 140 modelled points | ODbL (© OpenWeather); Kaggle copy CC0 |
 
 Rules the code follows:
 
 - **Level honesty.** Crime is published only to the region, so the report titles it “Regional context” and says no local figures exist. Hazards reading “None mapped” mean no NOAH polygon covers the point, not that it is safe.
 - **Code vintages reconciled.** The 2020 census predates the 2026 PSGC: Negros Occidental, Negros Oriental and Siquijor are moved to the Negros Island Region (18), Sulu to Region IX (09), and Manila’s sub-municipalities rolled up to the city. Covered by unit tests.
 - **Suspect data flagged, not shown as fact.** CrimeWatch’s population table repeats one set of figures for some same-named municipalities; those are marked.
+- **Points placed by coordinates, not names.** 16 of the air quality dataset's points were geocoded to a same-named place elsewhere (its "Antipolo" is in Nueva Ecija, "Dagupan" in Cagayan). Each point is named after the city or municipality its coordinates fall in, and a report says when it is showing a point in another town and how far away.
 - **Estimates labelled.** Noise is a proximity heuristic (major roads, rail, airports, nightlife) and carries an *Estimate* tag.
 
 ## Accessibility, privacy and security
@@ -155,6 +158,7 @@ Without a Google key the site works fully on Nominatim and OpenStreetMap.
 | `npm run data -- poverty` | PSA small area poverty estimates from the workbooks in `data/raw/` (names containing "sae"), matched to current PSGC codes: `public/data/poverty/sae.json` |
 | `npm run data -- housing` | BSP property prices from `data/manual/bsp-rppi.json` (transcribed from the quarterly PDF), with every city mapped to its BSP area: `public/data/housing/rppi.json` |
 | `npm run data -- places` | Region, province and city/municipality names and PSGC codes for place search: `public/data/places/index.json` |
+| `npm run data -- air` | Air quality: downloads each month's files from the Kaggle datasets into `data/raw/air/` (about 9 MB a month, only new or changed files), summarises the last 12 complete months per point and places each point in its city/municipality: `public/data/air/aqi.json`. Not part of the default run. Works without a Kaggle account; set `KAGGLE_API_TOKEN`, or `KAGGLE_USERNAME` and `KAGGLE_KEY`, or keep `~/.kaggle/kaggle.json`, if anonymous downloads get rate-limited. Run it monthly. |
 | `npm run build:vercel` | `npm run build`, then bundle the MCP server and write Vercel's Build Output API folder (`.vercel/output`) |
 | `npm run mcp:dev` | MCP server over Streamable HTTP at `http://localhost:8787/mcp` |
 | `npm run mcp:stdio` | MCP server over stdio, for desktop clients |
@@ -214,6 +218,8 @@ src/
 | Setting | Where | Notes |
 |---|---|---|
 | `VITE_MAP_API_KEY` | `.env` (gitignored) | Optional Google Maps Platform browser key. Needs the Maps JavaScript API and Places API (New). |
+| `VITE_WAQI_TOKEN` (site), `WAQI_TOKEN` (MCP server) | `.env` / Vercel env | Optional [WAQI](https://aqicn.org/api/) token for the live "Right now" air quality block (nearest monitoring station within 25 km). Fetched live per report, never cached or stored, as WAQI's terms require. Non-profit public use needs a prior email to the WAQI team. |
+| `KAGGLE_API_TOKEN`, or `KAGGLE_USERNAME` + `KAGGLE_KEY` | Shell env | Optional, for `npm run data -- air` only. Public Kaggle files download without them. |
 | `SITE_URL` | `.env` or build env | Public origin, default `https://placecheck.bettergov.ph`. Used for canonical links, `og:url`, absolute share images and `sitemap.xml`. |
 | SPA fallback | Host config | Fixed pages and the whole directory are prerendered, so only report links (`/?lat=…`) rely on it. Serve `index.html` for `/` with any query string, and `404.html` for unknown paths. |
 | Base path | `vite.config.ts` | `base: '/'`; the site expects to be served from a domain root. |
@@ -285,6 +291,8 @@ The converted census is served as plain files under `/data/`, keyed by 10-digit 
 
 Credit the PSA as the source and PlaceCheck for the conversion (CC BY).
 
+`/data/air/aqi.json` holds air quality per sampled point (city/municipality PSGC, share of hours at each OpenWeather index level, mean pollutant concentrations, PM2.5 by month). It is derived from OpenWeather data: credit "Air quality data © OpenWeather" and PlaceCheck, and share it under the ODbL.
+
 ## Known limitations
 
 - Crime figures stop at the region; the PNP publishes nothing lower as open data.
@@ -292,6 +300,7 @@ Credit the PSA as the source and PlaceCheck for the conversion (CC BY).
 - Dense Metro Manila OSM tiles are 2 to 6 MB each. Precomputed per-barangay summaries would make phone reports much lighter.
 - Census figures are from May 2020. Poverty estimates are for 2023 in most places but 2018 for highly urbanised cities, and housing prices cover five BSP areas, not individual cities.
 - Simplified boundaries can place a point near a border in the neighbouring barangay.
+- Air quality is modelled by OpenWeather (tens of kilometres per cell), for about 140 points, mostly cities. Places more than 25 km from a point show none, and there are no ground monitor readings yet.
 
 ## Languages
 

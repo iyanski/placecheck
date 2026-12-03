@@ -10,7 +10,9 @@ import { LOW_PRECISION_CV, type Poverty } from '../src/lib/poverty';
 import type { Housing } from '../src/lib/housing';
 import type { BgyCensus } from '../src/lib/census';
 import { per10k, type FacilityView, type Facilities } from '../src/lib/facilities';
-import { BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, NOAH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../src/lib/sources';
+import { goodOrFair, PM25_GUIDE, type Air } from '../src/lib/air';
+import { AQI_BANDS, type LiveAir } from '../src/lib/waqi';
+import { AIR_SRC, BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, NOAH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../src/lib/sources';
 
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 const m = (n: number) => Math.round(n);
@@ -108,6 +110,35 @@ export function facilities(v?: FacilityView) {
   return { name: v.name, here: f(v.here), compare: v.compare.map((c) => ({ name: c.name, ...f(c.f) })), note: 'Counts of what is mapped (OpenStreetMap schools and shops) or listed (UP WebGIS health facilities) for the whole area.' };
 }
 
+export function air(a?: Air) {
+  if (!a) return undefined;
+  const p = a.point;
+  const levels = ['good', 'fair', 'moderate', 'poor', 'veryPoor'];
+  return {
+    period: { from: a.months[0], to: a.months.at(-1) },
+    point: { town: p.town, psgc: p.psgc, lat: p.lat, lon: p.lon, distanceKm: round(a.km), inSameCityOrMunicipality: a.sameTown },
+    goodOrFairPctOfHours: goodOrFair(p),
+    pctOfHoursByLevel: Object.fromEntries(levels.map((k, i) => [k, p.levels[i]])),
+    meanUgM3: { pm2_5: p.pm2_5, pm10: p.pm10, no2: p.no2, o3: p.o3, so2: p.so2, co: p.co },
+    pm25AnnualGuidelineUgM3: { denr: PM25_GUIDE.denr, who: PM25_GUIDE.who },
+    monthlyPm25UgM3: Object.fromEntries(a.months.map((m, i) => [m, p.monthly[i]])),
+    hoursWithReadings: p.hours,
+    scale: 'OpenWeather air quality index: 1 good, 2 fair, 3 moderate, 4 poor, 5 very poor (PM2.5 under 10, 10-25, 25-50, 50-75, 75+ µg/m³).',
+    note: 'Modelled hourly air quality from the OpenWeather Air Pollution API for one sampled point, not ground monitor readings; it describes the general air of the area, not a street. The model works at a scale of tens of kilometres, so neighbouring towns often share figures.' + (a.sameTown ? '' : ' The place has no point of its own; this is the nearest one.'),
+    sourceUrl: a.sourceUrl,
+  };
+}
+
+export function liveAir(l?: LiveAir) {
+  if (!l) return undefined;
+  return {
+    usAqi: l.aqi, level: AQI_BANDS[l.band].label, dominantPollutant: l.dominant, pollutantSubIndices: l.pollutants,
+    station: { name: l.station.name, distanceKm: round(l.station.km), url: l.station.url }, observed: l.time,
+    attribution: ['World Air Quality Index Project', ...l.attributions.map((a) => a.name).filter((n) => !/World Air Quality/i.test(n))],
+    note: 'Live reading from the nearest monitoring station (US EPA AQI scale). Credit the World Air Quality Index Project and the originating agency when relaying it.',
+  };
+}
+
 export function hazards(h: ReportParts['hazards']) {
   if (h.state !== 'ok') return undefined;
   return {
@@ -118,7 +149,7 @@ export function hazards(h: ReportParts['hazards']) {
       return { hazard: r.key, label: L.label, level: r.level, class: r.level ? L.levels[r.level] : 'None mapped', ...(r.detail && { detail: r.detail }) };
     }),
     scale: '0 none mapped, 1 low, 2 medium, 3 high, null unknown',
-    note: '“None mapped” means no Project NOAH hazard area covers this point; NOAH maps are province-level studies, so it is not a guarantee of safety. Earthquake, liquefaction and volcanic hazards are on PHIVOLCS HazardHunterPH (https://hazardhunter.georisk.gov.ph/), which has no open API.',
+    note: '“None mapped” means no Project NOAH hazard area covers this point; NOAH maps are province-level studies, so it is not a guarantee of safety. Earthquake, liquefaction and volcanic hazards are on PHIVOLCS HazardHunterPH (https://hazardhunter.georisk.gov.ph/), which has no open API. Air quality is under `airQuality`.',
   };
 }
 
@@ -132,7 +163,7 @@ export function crime(metrics: Metric[] | undefined, region: { psgc: string; nam
   };
 }
 
-export const SOURCES = [OSM_SRC, HEALTH_SRC, CENSUS_SRC, CW_SRC, SAE_SRC, RPPI_SRC, NOAH_SRC, BOUNDARY_SRC].map((s) => ({ name: s.label, url: s.href }));
+export const SOURCES = [OSM_SRC, HEALTH_SRC, CENSUS_SRC, CW_SRC, SAE_SRC, RPPI_SRC, AIR_SRC, NOAH_SRC, BOUNDARY_SRC].map((s) => ({ name: s.label, url: s.href }));
 
 /** Value of a part, or undefined; failures are collected for the response's `unavailable` list. */
 export function take<T>(l: Loadable<T>, name: string, errors: Record<string, string>): T | undefined {

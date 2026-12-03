@@ -88,7 +88,43 @@
       "regions": 18,
       "provinces": 88,
       "towns": 1642
+    },
+    "air_quality": {
+      "title": "BwandoWando, Philippine Cities Air Quality Index Data (Kaggle), from the OpenWeather Air Pollution API",
+      "page": "https://www.kaggle.com/datasets/bwandowando/philippine-cities-air-quality-index-data-2026",
+      "upstream": "https://openweathermap.org/api/air-pollution",
+      "licence": "Air pollution data © OpenWeather, ODbL. The Kaggle copy is published as CC0.",
+      "sha256": "23c7ed6ba89d90720aac14cf8f46eba6cc6424c4027bfab9f2c194aff9d533cc",
+      "retrieved": "2026-12-03T02:02:57.145Z",
+      "built": "2026-12-03T02:02:57.145Z",
+      "output": "air/aqi.json",
+      "months": [
+        "2025-12",
+        "2026-11"
+      ],
+      "points": 138,
+      "relabelled": [
+        "Antipolo -> Bongabon",
+        "Bacolod -> Milagros",
+        "Baybay -> Malinao",
+        "Bislig -> Tanauan",
+        "Dagupan -> Tuao",
+        "Dapitan -> Cordova",
+        "Lamitan -> Don Marcelino",
+        "Malabon -> Candelaria",
+        "Mati -> City of Surigao",
+        "Navotas -> City of Malabon",
+        "San Carlos -> Aliaga",
+        "San Jose -> Baggao",
+        "San Pablo -> Guagua",
+        "San Pedro -> City of Ilagan",
+        "Tangub -> City of Bacolod",
+        "Valencia -> Ormoc City"
+      ],
+      "problems": [
+        "San Pedro Laguna: readings for 21% of hours; left out"
+      ]
     }
   },
-  "generated": "2026-11-28T14:15:12.207Z"
+  "generated": "2026-12-03T02:02:57.147Z"
 }

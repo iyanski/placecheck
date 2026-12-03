@@ -4,7 +4,7 @@
 // own files and is deliberately not touched here.
 //
 //   npm run data              build from the source files in data/raw/ (the census downloads once if missing)
-//   npm run data -- census    one dataset: census | poverty | housing | map | places | facilities | index
+//   npm run data -- census    one dataset: census | poverty | housing | map | places | facilities | air | index
 //   add --force               rebuild even when the source is unchanged
 //
 // Outputs:
@@ -14,6 +14,7 @@
 //   public/data/housing/rppi.json              BSP property prices for its five areas, and which area each city is in
 //   public/data/map/places.json                population and poverty per province and per city, for the home page map
 //   public/data/map/facilities.json            mapped schools, hospitals and amenities per city (OpenStreetMap), for the map
+//   public/data/air/aqi.json                   air quality per sampled point, last 12 months (OpenWeather via Kaggle), for area reports
 //   public/data/places/index.json              region -> province/district -> city/municipality names and PSGC codes, for place search (MCP server)
 //   public/data/manifest.json                  provenance: source URL, retrieval time, SHA-256, counts
 //
@@ -32,6 +33,7 @@ import { buildHousingDoc } from './lib/housing.mjs';
 import { hierarchy } from './lib/hierarchy.mjs';
 import { buildMapDoc } from './lib/mapdata.mjs';
 import { BOUNDARY_BASE } from './lib/hierarchy.mjs';
+import { LEVELS, createAccumulator, kaggleSlug, mislabelled, monthsEnding, summarise } from './lib/air.mjs';
 import { KINDS, PH_BBOX, Z, breaks, countFacilities, countHealth, locator, tileX, tileY } from './lib/facilities.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -295,28 +297,9 @@ async function buildPlacesFile(manifest) {
   return 'updated';
 }
 
-// ---- facilities -----------------------------------------------------------------------------
-
-const OSM_TILES = 'https://huggingface.co/datasets/bettergovph/ph-osm-pmtiles/resolve/main/ph_osm.pmtiles';
-const HEALTH = { page: 'https://huggingface.co/datasets/bettergovph/critical-facilities', url: 'https://huggingface.co/datasets/bettergovph/critical-facilities/resolve/main/facilities.json', file: 'critical-facilities.json' };
-const FACILITY_LAYERS = ['education_facilities', 'health_facilities', 'financial_services', 'points_of_interest'];
-
-async function buildFacilitiesFile(manifest) {
-  // Downloads BetterGov's OpenStreetMap archive once into data/raw (one request: thousands of tile
-  // range requests get rate-limited by Hugging Face), then reads every z12 tile over the Philippines
-  // from disk and counts places per city/municipality. Not run by default. Run with:
-  //   npm run data -- facilities            (add --force to download a fresh copy of the archive)
-  const { PMTiles } = await import('pmtiles');
-  const { VectorTile } = await import('@mapbox/vector-tile');
-  const { PbfReader } = await import('pbf');
+/** Every city/municipality boundary, medium resolution (the same files the directory uses). */
+async function municityAreas(regions) {
   const { feature } = await import('topojson-client');
-  const census = readJsonIf(join(OUT, 'pop2020/index.json'));
-  const places = readJsonIf(join(OUT, 'map/places.json'));
-  if (!census || !places) throw new Error('needs the census and map builds first');
-  const regions = await hierarchy(RAW, 'facilities');
-  if (!regions.length) throw new Error('no PSGC hierarchy (offline and nothing cached)');
-
-  // City/municipality boundaries, medium resolution (the same files the directory uses).
   const provs = regions.flatMap((r) => r.children);
   const areas = [];
   let k = 0;
@@ -331,6 +314,30 @@ async function buildFacilitiesFile(manifest) {
       for (const f of fc.features) areas.push({ psgc: String(f.properties.adm3_psgc).padStart(10, '0'), geometry: f.geometry });
     }
   }));
+  return areas;
+}
+
+// ---- facilities -----------------------------------------------------------------------------
+
+const OSM_TILES = 'https://huggingface.co/datasets/bettergovph/ph-osm-pmtiles/resolve/main/ph_osm.pmtiles';
+const HEALTH = { page: 'https://huggingface.co/datasets/bettergovph/critical-facilities', url: 'https://huggingface.co/datasets/bettergovph/critical-facilities/resolve/main/facilities.json', file: 'critical-facilities.json' };
+const FACILITY_LAYERS = ['education_facilities', 'health_facilities', 'financial_services', 'points_of_interest'];
+
+async function buildFacilitiesFile(manifest) {
+  // Downloads BetterGov's OpenStreetMap archive once into data/raw (one request: thousands of tile
+  // range requests get rate-limited by Hugging Face), then reads every z12 tile over the Philippines
+  // from disk and counts places per city/municipality. Not run by default. Run with:
+  //   npm run data -- facilities            (add --force to download a fresh copy of the archive)
+  const { PMTiles } = await import('pmtiles');
+  const { VectorTile } = await import('@mapbox/vector-tile');
+  const { PbfReader } = await import('pbf');
+  const census = readJsonIf(join(OUT, 'pop2020/index.json'));
+  const places = readJsonIf(join(OUT, 'map/places.json'));
+  if (!census || !places) throw new Error('needs the census and map builds first');
+  const regions = await hierarchy(RAW, 'facilities');
+  if (!regions.length) throw new Error('no PSGC hierarchy (offline and nothing cached)');
+
+  const areas = await municityAreas(regions);
   console.log(`facilities: ${areas.length} city/municipality boundaries loaded; reading OSM tiles…`);
   const locate = locator(areas);
 
@@ -433,6 +440,153 @@ async function buildFacilitiesFile(manifest) {
   return 'updated';
 }
 
+// ---- air quality ----------------------------------------------------------------------------
+
+const AIR = {
+  owner: 'bwandowando',
+  page: (year) => `https://www.kaggle.com/datasets/bwandowando/${kaggleSlug(year)}`,
+  api: 'https://www.kaggle.com/api/v1',
+  upstream: 'https://openweathermap.org/api/air-pollution',
+  // About 140 points are listed; fewer than this means the dataset changed shape.
+  expect: { points: [100, 200], pm25: [2, 60] },
+};
+
+/**
+ * Optional Kaggle credentials. Public datasets download without any, but a token avoids anonymous
+ * rate limits: KAGGLE_API_TOKEN (new-style token, sent as a bearer token), or KAGGLE_USERNAME and
+ * KAGGLE_KEY, or the kaggle.json that `kaggle` saves in ~/.kaggle (or $KAGGLE_CONFIG_DIR).
+ * Sent to www.kaggle.com only; fetch drops it on the redirect to the storage bucket.
+ */
+function kaggleAuth() {
+  if (process.env.KAGGLE_API_TOKEN) return { Authorization: `Bearer ${process.env.KAGGLE_API_TOKEN}` };
+  let { KAGGLE_USERNAME: user, KAGGLE_KEY: key } = process.env;
+  const file = join(process.env.KAGGLE_CONFIG_DIR ?? join(homedir(), '.kaggle'), 'kaggle.json');
+  if (!(user && key) && existsSync(file)) ({ username: user, key } = JSON.parse(readFileSync(file, 'utf8')));
+  return user && key ? { Authorization: `Basic ${Buffer.from(`${user}:${key}`).toString('base64')}` } : {};
+}
+
+/** Every file in one year's dataset: [{ name: 'YYYYMM/Cities.csv/Cities.csv', totalBytes }]. [] if there is no such dataset yet. */
+async function kaggleFiles(year, headers) {
+  const files = [];
+  let token = '';
+  for (let page = 0; page < 20; page++) {
+    const url = `${AIR.api}/datasets/list/${AIR.owner}/${kaggleSlug(year)}${token ? `?pageToken=${encodeURIComponent(token)}` : ''}`;
+    const res = await fetch(url, { headers });
+    if (res.status === 404) return files;
+    if (!res.ok) throw new Error(`HTTP ${res.status} listing ${kaggleSlug(year)}${res.status === 401 || res.status === 403 ? ' (check KAGGLE_USERNAME/KAGGLE_KEY, or unset them)' : ''}`);
+    const j = await res.json();
+    files.push(...(j.datasetFiles ?? []));
+    if (!j.hasNextPageToken) break;
+    token = j.nextPageToken;
+  }
+  return files;
+}
+
+async function buildAirFile(manifest) {
+  // Downloads each month's two CSVs into data/raw/air/YYYYMM/ (about 9 MB a month), keeping copies
+  // that already match Kaggle's file size, then summarises the twelve latest complete months. Runs
+  // offline from the cached files when Kaggle can't be reached. Files from `kaggle datasets download`
+  // work too: put each month's Cities.csv and YYYYMM_CombinedData.csv in data/raw/air/YYYYMM/.
+  const dir = join(RAW, 'air');
+  mkdirSync(dir, { recursive: true });
+  const headers = kaggleAuth();
+  const nowMonth = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 7); // Philippine time
+  const thisYear = Number(nowMonth.slice(0, 4));
+  let fetched = 0, online = true;
+  const years = new Set();
+  try {
+    for (const year of [thisYear - 1, thisYear]) {
+      const files = await kaggleFiles(year, headers);
+      if (files.length) years.add(year);
+      for (const f of files) {
+        const m = /^(\d{6})\/(Cities\.csv|\d{6}_CombinedData\.csv)\//.exec(f.name);
+        if (!m || m[1] >= nowMonth.replace('-', '')) continue; // the month in progress isn't used
+        const dest = join(dir, m[1], m[2] === 'Cities.csv' ? 'Cities.csv' : `${m[1]}_CombinedData.csv`);
+        if (existsSync(dest) && statSync(dest).size === f.totalBytes && !FORCE) continue;
+        mkdirSync(join(dir, m[1]), { recursive: true });
+        if (existsSync(dest)) rmSync(dest);
+        await download(`${AIR.api}/datasets/download/${AIR.owner}/${kaggleSlug(year)}/${encodeURIComponent(f.name)}`, dest, headers);
+        fetched++;
+      }
+    }
+  } catch (e) {
+    online = false;
+    console.warn(`air: Kaggle unavailable (${e.message}); using the files already in data/raw/air`);
+  }
+
+  // Month folders with both files, oldest first. The month still in progress is not used.
+  const folders = readdirSync(dir).filter((d) => /^\d{6}$/.test(d)
+    && existsSync(join(dir, d, 'Cities.csv')) && existsSync(join(dir, d, `${d}_CombinedData.csv`))).sort();
+  const complete = folders.filter((d) => `${d.slice(0, 4)}-${d.slice(4)}` < nowMonth);
+  if (!complete.length) throw new Error(`no monthly files in data/raw/air${online ? '' : ' and Kaggle is unreachable'}`);
+  const last = complete.at(-1);
+  const months = monthsEnding(`${last.slice(0, 4)}-${last.slice(4)}`);
+  const missing = months.filter((m) => !folders.includes(m.replace('-', '')));
+  if (missing.length > 2) throw new Error(`air: no files for ${missing.join(', ')}; not publishing`);
+
+  const hash = createHash('sha256');
+  const acc = createAccumulator();
+  // The month before the window too: its file can hold the first hour of the window.
+  const use = folders.filter((d) => { const m = `${d.slice(0, 4)}-${d.slice(4)}`; return m >= monthsEnding(months[0], 2)[0] && m <= months.at(-1); });
+  for (const d of use) {
+    const cities = readFileSync(join(dir, d, 'Cities.csv'), 'utf8');
+    const combined = readFileSync(join(dir, d, `${d}_CombinedData.csv`), 'utf8');
+    hash.update(cities).update(combined);
+    const rows = acc.add(`${d.slice(0, 4)}-${d.slice(4)}`, cities, combined);
+    console.log(`air: ${d}: ${rows.toLocaleString('en')} hourly readings`);
+  }
+  const sha = hash.digest('hex');
+  const prev = manifest.datasets.air_quality;
+  if (prev?.sha256 === sha && !FORCE && existsSync(join(OUT, 'air/aqi.json'))) {
+    console.log('air: source unchanged since the last build; nothing to do (use --force to rebuild)');
+    return 'unchanged';
+  }
+
+  const regions = await hierarchy(RAW, 'air');
+  if (!regions.length) throw new Error('no PSGC hierarchy (offline and nothing cached)');
+  const names = new Map(regions.flatMap((r) => r.children.flatMap((p) => p.children.map((m) => [m.psgc, m.name]))));
+  const locate = locator(await municityAreas(regions));
+  const { points, problems, possibleHours } = summarise(acc, months, { locate, townName: (c) => names.get(c) ?? null });
+  check('air: points', points.length, AIR.expect.points);
+  const avg = points.reduce((s, p) => s + p.pm2_5, 0) / points.length;
+  check('air: average PM2.5 across points', Math.round(avg), AIR.expect.pm25);
+  for (const p of points) {
+    const total = p.levels.reduce((s, v) => s + v, 0);
+    if (Math.abs(total - 100) > 1) throw new Error(`air: ${p.label} index shares add up to ${total}; not publishing`);
+  }
+  const relabelled = points.filter((p) => mislabelled(p.label, p.town)).map((p) => `${p.label} -> ${p.town ?? 'outside boundaries'}`);
+  const unplaced = points.filter((p) => !p.psgc).length;
+  if (unplaced > 5) throw new Error(`air: ${unplaced} points fall outside every boundary; not publishing`);
+
+  const latestYear = Math.max(...years, Number(months.at(-1).slice(0, 4)));
+  const doc = {
+    source: 'BwandoWando, Philippine Cities Air Quality Index Data (Kaggle), from the OpenWeather Air Pollution API',
+    sourceUrl: AIR.page(latestYear),
+    upstreamUrl: AIR.upstream,
+    licence: 'Air pollution data © OpenWeather, ODbL. The Kaggle copy is published as CC0.',
+    retrieved: new Date().toISOString(),
+    months,
+    possibleHours,
+    levels: LEVELS,
+    note: 'One entry per point the dataset samples, placed in the city/municipality its coordinates fall in (psgc, town); label is the dataset\'s own name for it, which is sometimes a same-named place elsewhere. Figures are OpenWeather\'s modelled hourly air quality, not ground monitor readings; the model is coarse (tens of km), so nearby points often match. approximate = the point is just outside every simplified boundary and was given the nearest town. levels = share of hours (%) at each OpenWeather index level 1-5 (Good, Fair, Moderate, Poor, Very poor). pm2_5, pm10, no2, o3, so2, co = mean concentration in µg/m³ over the months. monthly = mean PM2.5 per month.',
+    points,
+  };
+  const tmp = join(OUT, 'air.tmp');
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  writeFileSync(join(tmp, 'aqi.json'), JSON.stringify(doc));
+  swapInto(tmp, join(OUT, 'air'));
+  manifest.datasets.air_quality = {
+    title: doc.source, page: doc.sourceUrl, upstream: AIR.upstream, licence: doc.licence, sha256: sha,
+    retrieved: fetched ? doc.retrieved : (prev?.retrieved ?? doc.retrieved), built: doc.retrieved, output: 'air/aqi.json',
+    months: [months[0], months.at(-1)], points: points.length, relabelled, problems: [...acc.problems, ...problems],
+  };
+  console.log(`air: ${points.length} points, ${months[0]} to ${months.at(-1)}, average PM2.5 ${avg.toFixed(1)} µg/m³${fetched ? `; ${fetched} files downloaded` : ''}`);
+  if (relabelled.length) console.log(`air: ${relabelled.length} points sit in a different place from their name (shown under the place they are in):\n  ${relabelled.join('\n  ')}`);
+  for (const p of [...acc.problems, ...problems]) console.warn(`air: ${p}`);
+  return 'updated';
+}
+
 // ---- main -----------------------------------------------------------------------------------
 
 const manifest = readManifest();
@@ -450,6 +604,7 @@ if (!only || only === 'housing') await run('housing', buildHousingFile);
 if (!only || only === 'map') await run('map', buildMapFile);
 if (!only || only === 'places') await run('places', buildPlacesFile);
 if (only === 'facilities') await run('facilities', buildFacilitiesFile);
+if (only === 'air') await run('air', buildAirFile);
 
 if (Object.values(results).includes('updated')) {
   manifest.generated = new Date().toISOString();

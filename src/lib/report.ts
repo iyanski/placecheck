@@ -8,6 +8,8 @@ import type { LngLat } from './geo';
 import { barangayCensus, type BgyCensus } from './census';
 import { povertyFor, type Poverty } from './poverty';
 import { housingFor, type Housing } from './housing';
+import { airFor, type Air } from './air';
+import { liveAirAt, type LiveAir } from './waqi';
 
 export type Loadable<T> = { state: 'loading' } | { state: 'ok'; value: T } | { state: 'error'; error: string };
 
@@ -20,11 +22,13 @@ export type ReportParts = {
   census: Loadable<BgyCensus | undefined>;
   poverty: Loadable<Poverty | undefined>;
   housing: Loadable<Housing | undefined>;
+  air: Loadable<Air | undefined>;
+  liveAir: Loadable<LiveAir | undefined>;
 };
 
 export const emptyReport = (): ReportParts => ({
   areas: { state: 'loading' }, hazards: { state: 'loading' }, pois: { state: 'loading' },
-  crime: { state: 'loading' }, population: { state: 'loading' }, census: { state: 'loading' }, poverty: { state: 'loading' }, housing: { state: 'loading' },
+  crime: { state: 'loading' }, population: { state: 'loading' }, census: { state: 'loading' }, poverty: { state: 'loading' }, housing: { state: 'loading' }, air: { state: 'loading' }, liveAir: { state: 'loading' },
 });
 
 const settle = <T>(p: Promise<T>, set: (l: Loadable<T>) => void) =>
@@ -33,6 +37,7 @@ const settle = <T>(p: Promise<T>, set: (l: Loadable<T>) => void) =>
 export function loadReport(p: LngLat, onUpdate: (patch: Partial<ReportParts>) => void): void {
   settle(hazardsAt(p), (hazards) => onUpdate({ hazards }));
   settle(poisAround(p), (pois) => onUpdate({ pois }));
+  settle(liveAirAt(p), (liveAir) => onUpdate({ liveAir }));
   const areas = locate(p);
   settle(areas, (a) => onUpdate({ areas: a }));
   const chain = areas.then((c) => {
@@ -44,6 +49,8 @@ export function loadReport(p: LngLat, onUpdate: (patch: Partial<ReportParts>) =>
   settle(chain.then((c) => barangayCensus(c)), (census) => onUpdate({ census }));
   settle(chain.then((c) => (c.municity ? povertyFor(c.municity.psgc) : undefined)), (poverty) => onUpdate({ poverty }));
   settle(chain.then((c) => (c.municity ? housingFor(c.municity.psgc) : undefined)), (housing) => onUpdate({ housing }));
+  // Needs the town only to prefer a point inside it, so a boundary failure still gets the nearest point.
+  settle(areas.catch(() => null).then((c) => airFor(p, c?.municity?.psgc)), (air) => onUpdate({ air }));
 }
 
 const PARTS = Object.keys(emptyReport()) as (keyof ReportParts)[];
