@@ -190,7 +190,7 @@ function OpenData() {
 // ---- AI assistants (MCP) -----------------------------------------------------------------
 
 const TOOLS: [string, string][] = [
-  ['get_area_report', 'Everything for one address or point: schools, amenities and transport within 1 km, a noise estimate, the barangay’s 2020 census, city poverty, BSP housing prices, facility counts for the city, air quality over the last 12 months, Project NOAH hazards at the exact point and regional crime.'],
+  ['get_area_report', 'Everything for one address or point: schools, amenities and transport within 1 km, hospitals, clinics and health centres within 2 km with the nearest hospital, a noise estimate, the barangay’s 2020 census, city poverty, BSP housing prices, facility counts for the city, air quality over the last 12 months, Project NOAH hazards at the exact point and regional crime.'],
   ['geocode_address', 'Turns an address, landmark or pasted coordinates into map points, with how precisely each one pins the address.'],
   ['search_places', 'Finds regions, provinces, cities, municipalities and barangays by name and returns their PSGC codes. “San Isidro, Nueva Ecija” narrows by province; “Lahug, Cebu City” finds a barangay.'],
   ['get_place_profile', 'Area-wide figures for any PSGC code, from region down to barangay: population and ages, poverty, housing prices, facilities per 10,000 people compared with the province and the country, and regional crime.'],
