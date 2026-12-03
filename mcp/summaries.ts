@@ -29,7 +29,7 @@ export const location = (c: AreaChain) => ({
 
 const poiRef = (p?: Poi) => p && { name: p.name ?? null, distanceM: m(p.distance), lat: round(p.lat, 6), lon: round(p.lon, 6) };
 
-const AMENITY_GROUPS: PoiGroup[] = ['market', 'supermarket', 'mall', 'food', 'bank', 'pharmacy', 'health', 'worship', 'police', 'fire'];
+const AMENITY_GROUPS: PoiGroup[] = ['market', 'supermarket', 'mall', 'food', 'bank', 'pharmacy', 'worship', 'police', 'fire'];
 
 export function amenities(pois: Poi[]) {
   return {

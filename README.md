@@ -48,7 +48,7 @@
 
 ## Overview
 
-Type an address, barangay or coordinates and PlaceCheck builds an area report: schools, transport and amenities nearby, barangay population and age structure, poverty and home prices for the wider area, flood and landslide hazard at the exact point, a labelled noise estimate and regional crime context. The home page map shades every province and town by schools, amenities, hospitals or population density, and every region by crime (from CrimeWatch). Each section says how close its figure gets to the address (the point, the barangay, the city or only the region), and where open data doesn’t exist, the report says so instead of guessing.
+Type an address, barangay or coordinates and PlaceCheck builds an area report: schools, hospitals and clinics, transport and amenities nearby, barangay population and age structure, poverty and home prices for the wider area, flood and landslide hazard at the exact point, a labelled noise estimate and regional crime context. The home page map shades every province and town by schools, amenities, hospitals or population density, and every region by crime (from CrimeWatch). Each section says how close its figure gets to the address (the point, the barangay, the city or only the region), and where open data doesn’t exist, the report says so instead of guessing.
 
 It is a static site with no backend. Hazards, map features, boundaries and crime figures are read straight from their publishers in the browser; the census is converted once and served as static JSON.
 
@@ -239,7 +239,7 @@ PlaceCheck is also a [Model Context Protocol](https://modelcontextprotocol.io) s
 
 | Tool | What it returns |
 |---|---|
-| `get_area_report` | For an address or `lat`/`lon`: schools, amenities and transport within 1 km, a noise estimate, the barangay's 2020 census, city poverty, BSP housing prices, city facility counts, NOAH hazards at the point and regional crime. Sections that fail are listed under `unavailable`. |
+| `get_area_report` | For an address or `lat`/`lon`: schools, amenities and transport within 1 km, hospitals, clinics and health centres within 2 km (`healthCare`, with the nearest hospital up to 10 km), a noise estimate, the barangay's 2020 census, city poverty, BSP housing prices, city facility counts, NOAH hazards at the point and regional crime. Sections that fail are listed under `unavailable`. |
 | `geocode_address` | Candidates for an address, landmark or pasted coordinates, with precision (exact, street, area) |
 | `search_places` | Regions, provinces, cities, municipalities and barangays by name, with PSGC codes. `"San Isidro, Nueva Ecija"` narrows by province; `"Lahug, Cebu City"` finds a barangay. |
 | `get_place_profile` | Area-wide figures for any PSGC code, region down to barangay |
