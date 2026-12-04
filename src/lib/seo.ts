@@ -63,11 +63,11 @@ export function useMeta(meta: Meta | null) {
 /** Region, province or city directory page. `within` is the parent area's name, if any. */
 export const placeMeta = (name: string, within?: string): Meta => ({
   title: within ? `${name}, ${within}` : name,
-  description: t('{place}: schools, transport and amenities in an area report for every barangay, with 2020 census population, poverty incidence, flood and landslide hazard and regional crime context.', { place: within ? `${name}, ${within}` : name }),
+  description: t('{place}: schools, hospitals, transport and amenities in an area report for every barangay, with 2020 census population, poverty incidence, flood and landslide hazard and regional crime context.', { place: within ? `${name}, ${within}` : name }),
 });
 
 /** Area report for a point. */
 export const reportMeta = (label: string): Meta => ({
   title: t('{place} area report', { place: label.split(',')[0] }),
-  description: t('Schools, transport and amenities near {place}, with population, flood, landslide and storm surge hazard, from open data.', { place: /philippines/i.test(label) ? label : `${label}, Philippines` }),
+  description: t('Schools, hospitals, transport and amenities near {place}, with population, flood, landslide and storm surge hazard, from open data.', { place: /philippines/i.test(label) ? label : `${label}, Philippines` }),
 });

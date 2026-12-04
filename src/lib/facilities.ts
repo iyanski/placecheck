@@ -7,7 +7,7 @@ import { DATA_BASE } from './census';
 export type FacDoc = { kinds: string[]; totals: number[]; towns: Record<string, number[]>; provinces: Record<string, number[]>; retrieved?: string };
 export type PopDoc = { national: number[]; provinces: Record<string, number[]>; towns: Record<string, number[]> };
 
-/** Counts of what is mapped or listed. amenities = health facilities + OSM shops and services, as on the map. */
+/** Counts of what is mapped or listed. health = every listed health facility (hospitals included); amenities = OSM shops and services only, since health has its own section. */
 export type Facilities = { schools: number; hospitals: number; health: number; services: number; amenities: number; pop?: number };
 export type FacilityView = { name: string; here: Facilities; compare: { name: string; f: Facilities }[] };
 export type FacilityLevel = 'region' | 'province' | 'municity';
@@ -16,7 +16,7 @@ function counts(doc: FacDoc, row: number[] | undefined, pop?: number): Facilitie
   if (!row) return undefined;
   const at = (k: string) => row[doc.kinds.indexOf(k)] ?? 0;
   const health = at('health'), services = at('amenities');
-  return { schools: at('schools'), hospitals: at('hospitals'), health, services, amenities: health + services, pop: pop || undefined };
+  return { schools: at('schools'), hospitals: at('hospitals'), health, services, amenities: services, pop: pop || undefined };
 }
 
 const sumRows = (rows: number[][]) => rows.reduce((s, r) => s.map((v, i) => v + (r[i] ?? 0)), rows[0]?.map(() => 0) ?? []);

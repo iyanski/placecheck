@@ -28,16 +28,16 @@ type MapDoc = { years: number[]; national: Agg; provinces: Record<string, Agg>; 
 
 export type Metric = 'schools' | 'hospitals' | 'health' | 'amenities' | 'poverty' | 'crime' | 'density';
 const FACILITY: Metric[] = ['schools', 'hospitals', 'health', 'amenities'];
-// Amenities are too thinly mapped in OpenStreetMap outside cities (about 380 towns have none), so
-// they are counted but not shown. Health comes from the critical-facilities set when the file has it.
-const shownFacilities = (d: FacDoc | null): Metric[] => (d ? (d.kinds.includes('hospitals') ? ['schools', 'amenities', 'hospitals'] : ['schools']) : []);
+// Health has its own layers (hospitals, and every listed health facility) from the critical-facilities
+// set when the file has it; amenities are OSM shops and services only, thin outside cities.
+const shownFacilities = (d: FacDoc | null): Metric[] => (d ? (d.kinds.includes('hospitals') ? ['schools', 'hospitals', 'health', 'amenities'] : ['schools']) : []);
 
 /** Facilities per area, in the order of kinds: schools, health facilities, amenities, hospitals. */
 type FacDoc = { kinds: string[]; breaks: Record<string, number[] | null>; towns: Record<string, number[]>; provinces: Record<string, number[]> };
 let FAC: FacDoc | null = null;
 const rawCount = (row: number[] | undefined, m: Metric) => { const i = FAC?.kinds.indexOf(m) ?? -1; return i < 0 ? undefined : row?.[i]; };
-/** Amenities, as the report lists them: health facilities (critical-facilities) plus OSM pharmacies, markets, supermarkets, malls, banks, police and fire stations. */
-const countOf = (row: number[] | undefined, m: Metric) => (m === 'amenities' && FAC?.kinds.includes('hospitals') ? (rawCount(row, 'health') ?? 0) + (rawCount(row, 'amenities') ?? 0) : rawCount(row, m));
+/** Amenities are OSM pharmacies, markets, supermarkets, malls, banks, police and fire stations; health facilities have their own layers. */
+const countOf = (row: number[] | undefined, m: Metric) => rawCount(row, m);
 const facCount = (a: Area, m: Metric) => countOf(FAC?.towns[a.id] ?? FAC?.provinces[a.id], m);
 
 /** One shaded area, as the map and the panel both see it. */
@@ -239,10 +239,6 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
   useEffect(() => {
     Promise.all([loadDoc(), loadFac()]).then(async ([d, f]) => {
       const sh = shownFacilities(f);
-      if (f?.kinds.includes('hospitals')) {
-        const b = quintileBreaks(Object.entries(f.towns).flatMap(([c, row]) => { const pop = d.towns[c]?.[0], n = countOf(row, 'amenities'); return pop && n != null ? [(n / pop) * 1e4] : []; }));
-        if (b) SCALE.amenities = facilityScale(b, SCALE.amenities.title, SCALE.amenities.short);
-      }
       if (sh.length) { setShown(sh); setMetric('schools'); }
       setDoc(d);
       setProvinces(await loadProvinces(d));
@@ -520,11 +516,11 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
             </div>
           )}
           {metric === 'schools' && <p className="m-0 mb-2 text-[12px] leading-snug text-ed-ink-3">{t('School campuses mapped in OpenStreetMap per 10,000 residents. City schools are larger, so cities rank lower here; rural towns are mapped less thoroughly.')}</p>}
-          {metric === 'amenities' && <p className="m-0 mb-2 text-[12px] leading-snug text-ed-ink-3">{t('Health facilities, pharmacies, markets, supermarkets, banks, police and fire stations per 10,000 residents. Health facilities come from the UP WebGIS list; the rest are mapped in OpenStreetMap, which is thinner in rural towns.')}</p>}
+          {metric === 'amenities' && <p className="m-0 mb-2 text-[12px] leading-snug text-ed-ink-3">{t('Pharmacies, markets, supermarkets, banks, police and fire stations per 10,000 residents, mapped in OpenStreetMap, which is thinner in rural towns. Hospitals and health facilities have their own layers.')}</p>}
           {(metric === 'hospitals' || metric === 'health') && <p className="m-0 mb-2 text-[12px] leading-snug text-ed-ink-3">{metric === 'hospitals'
             ? t('Facilities named hospital, medical center or infirmary per 10,000 residents, from the UP WebGIS facility list. Not a measure of beds or quality.')
             : t('Hospitals, rural health units and barangay health stations per 10,000 residents, from the UP WebGIS facility list. Not a measure of beds or quality.')}</p>}
-          <SourceLine sources={metric === 'crime' ? [CW_SRC, BOUNDARY_SRC] : metric === 'poverty' ? [SAE_SRC, BOUNDARY_SRC] : metric === 'density' ? [CENSUS_SRC, BOUNDARY_SRC] : metric === 'schools' ? [OSM_SRC, CENSUS_SRC, BOUNDARY_SRC] : metric === 'amenities' ? [HEALTH_SRC, OSM_SRC, CENSUS_SRC, BOUNDARY_SRC] : [HEALTH_SRC, CENSUS_SRC, BOUNDARY_SRC]} />
+          <SourceLine sources={metric === 'crime' ? [CW_SRC, BOUNDARY_SRC] : metric === 'poverty' ? [SAE_SRC, BOUNDARY_SRC] : metric === 'density' ? [CENSUS_SRC, BOUNDARY_SRC] : metric === 'schools' ? [OSM_SRC, CENSUS_SRC, BOUNDARY_SRC] : metric === 'amenities' ? [OSM_SRC, CENSUS_SRC, BOUNDARY_SRC] : [HEALTH_SRC, CENSUS_SRC, BOUNDARY_SRC]} />
         </div>
       </aside>
     </div>

@@ -19,7 +19,7 @@ import { Link } from '../lib/router';
 import { placesUrl, reportUrl } from '../lib/urls';
 import { AIR_SRC, BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
 import { facilitiesFor, loadFacilityDocs, type FacDoc, type FacilityLevel } from '../lib/facilities';
-import { FACILITY_LEDE, FacilityStats } from '../components/FacilityStats';
+import { FACILITY_LEDE, FacilityStats, HEALTH_LEDE, HealthFacilityStats } from '../components/FacilityStats';
 import { CrimeStats, CrimeWatchLink } from '../components/Report';
 import { SectionTabs } from '../components/SectionTabs';
 import { DirectoryHero, GroupNav, PlaceFinder, RegionGroups } from '../components/RegionDirectory';
@@ -151,14 +151,19 @@ function RegionalCrime({ region, place }: { region: DirEntry; place?: { name: st
   );
 }
 
-/** Schools, amenities and hospitals. Leads the page: the positives come before poverty and crime. */
+/** Schools and amenities, then health in its own section. Leads the page: the positives come before poverty and crime. */
 function FacilitiesSection({ level, area, province }: { level: FacilityLevel; area: DirEntry; province?: DirEntry }) {
   const v = useLoad(() => facilitiesFor(level, area.psgc, area.name, province && { psgc: province.psgc, name: province.name }), [area.psgc]);
   if (v.state === 'ok' && !v.value) return null;
   return (
-    <Section id="amenities" title={t('Schools, health and amenities')} status="live" meta={t('OpenStreetMap and UP WebGIS, 2026')} sources={[OSM_SRC, HEALTH_SRC, CENSUS_SRC]} lede={t(FACILITY_LEDE)}>
-      <Async value={v} loading={t('Loading schools and amenities')}>{(fv) => <FacilityStats v={fv!} />}</Async>
-    </Section>
+    <>
+      <Section id="amenities" title={t('Schools and amenities')} status="live" meta={t('OpenStreetMap, 2026')} sources={[OSM_SRC, CENSUS_SRC]} lede={t(FACILITY_LEDE)}>
+        <Async value={v} loading={t('Loading schools and amenities')}>{(fv) => <FacilityStats v={fv!} />}</Async>
+      </Section>
+      <Section id="health" title={t('Hospitals and clinics')} status="live" meta={t('UP WebGIS, 2026')} sources={[HEALTH_SRC, CENSUS_SRC]} lede={t(HEALTH_LEDE)}>
+        <Async value={v} loading={t('Finding hospitals and clinics')}>{(fv) => <HealthFacilityStats v={fv!} />}</Async>
+      </Section>
+    </>
   );
 }
 
@@ -257,7 +262,7 @@ function ProvinceBody({ chain }: { chain: Partial<AreaChain> }) {
   const list = useLoad(async () => {
     const [ms, idx, fac] = await Promise.all([municities(prov.psgc), censusIndex().catch((): CensusIndex => ({})), loadFacilityDocs().then(([f]) => f).catch((): FacDoc | undefined => undefined)]);
     const at = (psgc: string, k: string) => { const r = fac?.towns[psgc]; return r ? r[fac!.kinds.indexOf(k)] ?? 0 : undefined; };
-    return ms.map((m) => ({ m, c: idx[m.psgc], schools: at(m.psgc, 'schools'), hospitals: at(m.psgc, 'hospitals'), amenities: fac?.towns[m.psgc] ? at(m.psgc, 'health')! + at(m.psgc, 'amenities')! : undefined }));
+    return ms.map((m) => ({ m, c: idx[m.psgc], schools: at(m.psgc, 'schools'), hospitals: at(m.psgc, 'hospitals'), amenities: fac?.towns[m.psgc] ? at(m.psgc, 'amenities')! : undefined }));
   }, [prov.psgc]);
   type Row = { m: DirEntry; c?: CensusIndex[string]; schools?: number; hospitals?: number; amenities?: number };
   return (
