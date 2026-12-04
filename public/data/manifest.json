@@ -57,7 +57,7 @@
       "title": "Schools and amenities: OpenStreetMap contributors (ODbL), via BetterGov.PH ph-osm-pmtiles (HOT exports). Health facilities: UP WebGIS critical facilities, via BetterGov.PH critical-facilities",
       "page": "https://huggingface.co/datasets/bettergovph/ph-osm-pmtiles",
       "archive": "https://huggingface.co/datasets/bettergovph/ph-osm-pmtiles/resolve/main/ph_osm.pmtiles",
-      "built": "2026-11-28T13:46:40.676Z",
+      "built": "2026-12-04T01:34:47.488Z",
       "output": "map/facilities.json",
       "tiles": {
         "checked": 21952,
@@ -135,7 +135,20 @@
       "cells": 979,
       "facilities": 20050,
       "skipped": 1
+    },
+    "census2020": {
+      "title": "PSA 2020 Census of Population and Housing, via HDX (CC BY)",
+      "page": "https://data.humdata.org/dataset/popn-single-year-age-sex-and-barangay-census-2020",
+      "url": "https://data.humdata.org/dataset/11530271-63a5-4749-8c11-bc5de0bf6a8f/resource/444f71d1-41f3-474e-a93e-df6cfe8ad642/download/2020-census-total-popn_single-age_malefemale_admin4.xlsx",
+      "sha256": "7865dc000fab8308a6f57f9fe087024b99e9df12df7e9ff61c47c4dbf2263a64",
+      "bytes": 48727855,
+      "retrieved": "2026-12-04T01:34:36.407Z",
+      "built": "2026-12-04T01:34:36.407Z",
+      "output": "pop2020/",
+      "barangays": 42041,
+      "files": 1642,
+      "population": 109033245
     }
   },
-  "generated": "2026-12-03T21:08:25.463Z"
+  "generated": "2026-12-04T01:34:47.503Z"
 }
