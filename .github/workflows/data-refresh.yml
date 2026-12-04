@@ -1,0 +1,115 @@
+# Monthly data refresh: reruns `npm run data` plus the opt-in facilities and air steps, and opens (or
+# updates) a pull request into main when the published files under public/data changed. Nothing
+# changes on the live site until that pull request is merged.
+#
+# Sources that move: OpenStreetMap places (BetterGov ph-osm-pmtiles), health facilities (BetterGov
+# critical-facilities) and air quality (Kaggle, one month at a time). Census, PSA poverty and BSP
+# housing are rebuilt from fixed or hand-transcribed sources and normally come out unchanged.
+#
+# data/raw is deliberately not cached between runs: the script reuses any download it already has,
+# so a cache would pin the health and OSM sources to their first copy.
+#
+# Optional repository secrets, only to avoid anonymous rate limits:
+#   KAGGLE_API_TOKEN   Kaggle API token (air quality)
+#   HF_TOKEN           Hugging Face read token (OSM archive and health facilities)
+name: Monthly data refresh
+
+on:
+  schedule:
+    # 18:00 UTC on the 2nd = 02:00 on the 3rd, Philippine time, once last month's air quality is complete.
+    - cron: '0 18 2 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Rebuild data
+        id: data
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          failed=()
+          node scripts/build-data.mjs 2>&1 | tee -a data.log || failed+=(default)
+          node scripts/build-data.mjs facilities 2>&1 | tee -a data.log || failed+=(facilities)
+          node scripts/build-data.mjs air 2>&1 | tee -a data.log || failed+=(air)
+          echo "failed=${failed[*]}" >> "$GITHUB_OUTPUT"
+        shell: bash -o pipefail {0}
+
+      - name: Check the app still passes its tests on the new data
+        id: tests
+        continue-on-error: true
+        run: npm test
+
+      - name: Describe the changes
+        id: describe
+        run: |
+          month=$(TZ=Asia/Manila date +%Y-%m)
+          echo "month=$month" >> "$GITHUB_OUTPUT"
+          {
+            echo "Automatic monthly refresh of the hosted datasets, run $(TZ=Asia/Manila date '+%Y-%m-%d %H:%M') Philippine time."
+            echo
+            echo "Merging publishes the new figures on the next Vercel deploy."
+            echo
+            echo "### Changed files"
+            echo
+            echo '```'
+            git add -A public/data
+            git diff --cached --stat=100 -- public/data | tail -n 40
+            git reset -q
+            echo '```'
+            echo
+            echo "### Data script summary"
+            echo
+            echo '```'
+            grep -E '^(summary:|census:|poverty:|housing:|map:|places:|health:|facilities:|air:)' data.log | grep -v ' tiles checked' || true
+            echo '```'
+            if [ -n "${{ steps.data.outputs.failed }}" ]; then
+              echo
+              echo "> [!WARNING]"
+              echo "> These steps failed and kept last month's files: ${{ steps.data.outputs.failed }}. See the [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+            fi
+            if [ "${{ steps.tests.outcome }}" != "success" ]; then
+              echo
+              echo "> [!CAUTION]"
+              echo "> \`npm test\` failed on the refreshed data. Check the [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) before merging."
+            fi
+          } > pr-body.md
+          cat pr-body.md
+
+      - name: Open or update the pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: data/monthly-refresh
+          delete-branch: true
+          add-paths: public/data
+          commit-message: Refresh hosted data (${{ steps.describe.outputs.month }})
+          title: Monthly data refresh (${{ steps.describe.outputs.month }})
+          body-path: pr-body.md
+          assignees: iyanski
+          reviewers: iyanski
+
+      - name: Fail the run if a step failed
+        if: steps.data.outputs.failed != '' || steps.tests.outcome != 'success'
+        run: |
+          echo "::error::Data steps failed: '${{ steps.data.outputs.failed }}'; tests: ${{ steps.tests.outcome }}"
+          exit 1
