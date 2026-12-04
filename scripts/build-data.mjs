@@ -71,6 +71,9 @@ const POVERTY = {
 const readJsonIf = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null);
 const readManifest = () => (existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : { datasets: {} });
 const writeManifest = (m) => writeFileSync(MANIFEST, JSON.stringify(m, null, 2) + '\n');
+/** True when path already holds exactly this text. Rebuilds that always run use it to report 'unchanged'
+ *  and leave the manifest alone, so a scheduled refresh only produces a diff when the data moved. */
+const sameAs = (path, text) => existsSync(path) && readFileSync(path, 'utf8') === text;
 
 async function sha256(path) {
   const h = createHash('sha256');
@@ -267,10 +270,15 @@ async function buildMapFile(manifest) {
   check('map: provinces', Object.keys(doc.provinces).length, [80, 100]);
   check('map: national population', doc.national[0], [105e6, 112e6]);
   if (missing.length > 20) throw new Error(`map: ${missing.length} towns have no census figure; not publishing\n  ${missing.slice(0, 20).join('\n  ')}`);
+  const text = JSON.stringify(doc);
+  if (!FORCE && manifest.datasets.map && sameAs(join(OUT, 'map/places.json'), text)) {
+    console.log('map: same as the published file; nothing to do');
+    return 'unchanged';
+  }
   const tmp = join(OUT, 'map.tmp');
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
-  writeFileSync(join(tmp, 'places.json'), JSON.stringify(doc));
+  writeFileSync(join(tmp, 'places.json'), text);
   swapInto(tmp, join(OUT, 'map'));
   manifest.datasets.map = { built: new Date().toISOString(), output: 'map/places.json', from: ['census2020', 'poverty_sae'], towns: n, provinces: Object.keys(doc.provinces).length };
   console.log(`map: ${Object.keys(doc.provinces).length} provinces/districts, ${n} towns${missing.length ? `; no census figure for ${missing.join(', ')}` : ''}`);
@@ -288,10 +296,15 @@ async function buildPlacesFile(manifest) {
   check('places: regions', regions.length, [17, 19]);
   check('places: provinces/districts', provinces.length, [80, 100]);
   check('places: towns', towns.length, [1550, 1700]);
+  const text = JSON.stringify({ source: 'PSGC boundaries: NAMRIA and PSA via OCHA, faeldon/philippines-json-maps', sourceUrl: 'https://github.com/faeldon/philippines-json-maps', regions });
+  if (!FORCE && manifest.datasets.places && sameAs(join(OUT, 'places/index.json'), text)) {
+    console.log('places: same as the published file; nothing to do');
+    return 'unchanged';
+  }
   const tmp = join(OUT, 'places.tmp');
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
-  writeFileSync(join(tmp, 'index.json'), JSON.stringify({ source: 'PSGC boundaries: NAMRIA and PSA via OCHA, faeldon/philippines-json-maps', sourceUrl: 'https://github.com/faeldon/philippines-json-maps', regions }));
+  writeFileSync(join(tmp, 'index.json'), text);
   swapInto(tmp, join(OUT, 'places'));
   manifest.datasets.places = { built: new Date().toISOString(), output: 'places/index.json', page: 'https://github.com/faeldon/philippines-json-maps', regions: regions.length, provinces: provinces.length, towns: towns.length };
   console.log(`places: ${regions.length} regions, ${provinces.length} provinces/districts, ${towns.length} towns`);
@@ -428,6 +441,12 @@ async function buildFacilitiesFile(manifest) {
     note: 'Places per city/municipality and province: [schools, health facilities, amenities, hospitals]. Schools and amenities (markets, supermarkets, malls, banks, pharmacies, police and fire stations) are what is mapped in OpenStreetMap, thorough in cities and patchy in rural areas. Health facilities are hospitals, rural health units and barangay health stations from UP WebGIS; hospitals are those named hospital, medical center or infirmary. breaks are per 10,000 people (2020 census).',
     kinds: KINDS, breaks: scale, totals: total, towns, provinces,
   };
+  // Every run rereads the whole archive, so compare against the published file, ignoring its date.
+  const published = readJsonIf(join(OUT, 'map/facilities.json'));
+  if (!FORCE && published && JSON.stringify({ ...published, retrieved: null }) === JSON.stringify({ ...doc, retrieved: null })) {
+    console.log('facilities: counts are the same as the published file; nothing to do');
+    return 'unchanged';
+  }
   const tmp = join(OUT, 'map-fac.tmp');
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });

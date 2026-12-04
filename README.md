@@ -221,11 +221,16 @@ src/
 | `VITE_MAP_API_KEY` | `.env` (gitignored) | Optional Google Maps Platform browser key. Needs the Maps JavaScript API and Places API (New). |
 | `VITE_WAQI_TOKEN` (site), `WAQI_TOKEN` (MCP server) | `.env` / Vercel env | Optional [WAQI](https://aqicn.org/api/) token for the live "Right now" air quality block (nearest monitoring station within 25 km). Fetched live per report, never cached or stored, as WAQI's terms require. Non-profit public use needs a prior email to the WAQI team. |
 | `KAGGLE_API_TOKEN`, or `KAGGLE_USERNAME` + `KAGGLE_KEY` | Shell env | Optional, for `npm run data -- air` only. Public Kaggle files download without them. |
+| `KAGGLE_API_TOKEN`, `HF_TOKEN` | GitHub repository secrets | Optional, for the monthly data refresh workflow, if anonymous Kaggle or Hugging Face downloads get rate-limited. |
 | `SITE_URL` | `.env` or build env | Public origin, default `https://placecheck.bettergov.ph`. Used for canonical links, `og:url`, absolute share images and `sitemap.xml`. |
 | SPA fallback | Host config | Fixed pages and the whole directory are prerendered, so only report links (`/?lat=…`) rely on it. Serve `index.html` for `/` with any query string, and `404.html` for unknown paths. |
 | Base path | `vite.config.ts` | `base: '/'`; the site expects to be served from a domain root. |
 
 `npm run build` produces a static `dist/` that any static host can serve.
+
+### Monthly data refresh
+
+The Vercel build does not run `npm run data`; the site serves whatever is committed under `public/data`. The [Monthly data refresh](.github/workflows/data-refresh.yml) workflow runs on the 3rd of each month (Philippine time), or on demand from the Actions tab. It runs `npm run data` plus the `facilities` and `air` steps, runs the tests, and opens or updates a pull request from `data/monthly-refresh` into `main` only when the published files changed. Merging it deploys the new figures. A step that fails keeps last month's files, is flagged in the pull request, and fails the run so GitHub emails you. PSA poverty workbooks and BSP housing figures still need a manual update (psa.gov.ph blocks scripts; BSP publishes a PDF).
 
 ### Search, AI answer engines and link previews
 
