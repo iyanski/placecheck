@@ -80,7 +80,7 @@ function head({ title, description, path, base = path, loc = 'en', locales = [],
     `<meta property="og:image:type" content="image/png" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
-    `<meta property="og:image:alt" content="${esc(base.startsWith('/places/') && base !== '/places/' ? `${title.split(' · ')[0]}: population, schools and amenities on PlaceCheck` : 'PlaceCheck: What’s it like to live here? Search any address in the Philippines.')}" />`,
+    `<meta property="og:image:alt" content="${esc(base.startsWith('/places/') && base !== '/places/' ? `${title.split(' · ')[0]}: population, schools, health care and amenities on PlaceCheck` : 'PlaceCheck: What’s it like to live here? Search any address in the Philippines.')}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(title)}" />`,
     `<meta name="twitter:description" content="${esc(description)}" />`,
@@ -137,7 +137,7 @@ try {
   const regions = await hierarchy(RAW, 'build-seo');
   const readMap = (f) => { try { return JSON.parse(readFileSync(join(ROOT, 'public/data/map', f), 'utf8')); } catch { return null; } };
   const facDoc = readMap('facilities.json'), popDoc = readMap('places.json');
-  if (!facDoc || !popDoc) console.warn('build-seo: no map/facilities.json or map/places.json; place pages go without schools and amenities');
+  if (!facDoc || !popDoc) console.warn('build-seo: no map/facilities.json or map/places.json; place pages go without schools, health and amenities');
   if (!regions.length) console.warn('build-seo: directory pages are not prerendered');
 
   for (const loc of ALL) {
@@ -228,7 +228,7 @@ try {
             ...(doc && { additionalProperty: { '@type': 'PropertyValue', name: 'Population (2020 census)', value: doc.totals.total } }) },
         ] }, R.renderPlace({
           path: cPath, title: c.name, crumbs: [placesCrumb, { name: r.name, href: rPath }, { name: p.name, href: pPath }],
-          lede: `${IN_KIND[c.kind] ? t(IN_KIND[c.kind], { place: `${p.name}, ${r.name}` }) : `${p.name}, ${r.name}.`}${facts} ${t('Open the page for an area report on any barangay: schools, transport and amenities nearby, and flood and landslide hazard.')}`,
+          lede: `${IN_KIND[c.kind] ? t(IN_KIND[c.kind], { place: `${p.name}, ${r.name}` }) : `${p.name}, ${r.name}.`}${facts} ${t('Open the page for an area report on any barangay: schools, hospitals and clinics, transport and amenities nearby, and flood and landslide hazard.')}`,
           facilities: facOf('municity', c.psgc, c.name, { psgc: p.psgc, name: p.name }),
           listTitle: t('Barangays'), rows: bgys.map((b) => ({ name: b.name, population: b.total })),
         }));
@@ -267,7 +267,7 @@ writeFileSync(join(DIST, 'robots.txt'), [
 
 writeFileSync(join(DIST, 'llms.txt'), `# PlaceCheck
 
-> Area reports for any address in the Philippines, from open data: nearby schools, transport and amenities (OpenStreetMap), barangay population from the 2020 census and city poverty estimates (PSA), home prices (BSP), flood, landslide and storm surge hazard (Project NOAH), and regional crime context (PNP via CrimeWatch). Every figure names its source and the level it is published at.
+> Area reports for any address in the Philippines, from open data: nearby schools, transport and amenities (OpenStreetMap), hospitals, clinics and barangay health stations (UP WebGIS and OpenStreetMap), barangay population from the 2020 census and city poverty estimates (PSA), home prices (BSP), flood, landslide and storm surge hazard (Project NOAH), and regional crime context (PNP via CrimeWatch). Every figure names its source and the level it is published at.
 
 PlaceCheck is an independent, open-source civic-tech project. It is not a government website. Figures describe areas, not people. Crime data is only published down to the region, so PlaceCheck does not estimate it for smaller areas.
 

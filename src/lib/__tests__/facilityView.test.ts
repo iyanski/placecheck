@@ -10,9 +10,9 @@ const fac: FacDoc = {
 const pop: PopDoc = { national: [1_000_000], provinces: { '0702200000': [20_000], '0704600000': [10_000] }, towns: { '0702201000': [10_000] } };
 
 describe('facilityView', () => {
-  it('gives a town its counts, amenities as health plus services, and province and national comparisons', () => {
+  it('gives a town its counts, amenities as shops and services only (health is separate), and province and national comparisons', () => {
     const v = facilityView(fac, pop, 'municity', '0702201000', 'Town', { psgc: '0702200000', name: 'Prov' })!;
-    expect(v.here).toEqual({ schools: 10, hospitals: 1, health: 4, services: 6, amenities: 10, pop: 10_000 });
+    expect(v.here).toEqual({ schools: 10, hospitals: 1, health: 4, services: 6, amenities: 6, pop: 10_000 });
     expect(v.compare.map((c) => c.name)).toEqual(['Prov', 'Philippines']);
     expect(per10k(v.here.schools, v.here.pop)).toBe(10);
     expect(per10k(v.compare[1].f.schools, v.compare[1].f.pop)).toBe(1);

@@ -5,18 +5,10 @@ import { Note } from './ui';
 import { t } from '../i18n';
 import { tr } from '../i18n/rich';
 
-export const FACILITY_LEDE = 'Schools, hospitals and everyday amenities, counted per 10,000 residents so places of different sizes compare fairly.';
+export const FACILITY_LEDE = 'Schools and everyday amenities, counted per 10,000 residents so places of different sizes compare fairly.';
+export const HEALTH_LEDE = 'Hospitals and other health facilities, counted per 10,000 residents so places of different sizes compare fairly.';
 
 const rate = (v: number | null) => (v == null ? '–' : v.toFixed(v < 1 ? 2 : 1));
-
-function amenityMix(f: Facilities) {
-  if (!f.amenities) return t('Health facilities, pharmacies, markets, shops, banks, police and fire stations');
-  if (!f.services) return t('All are health facilities');
-  if (!f.health) return t('Pharmacies, markets, shops, banks, police and fire stations; no health facility listed');
-  return f.health === 1
-    ? t('Includes 1 health facility; the rest are pharmacies, markets, shops, banks, police and fire stations')
-    : t('Includes {n} health facilities; the rest are pharmacies, markets, shops, banks, police and fire stations', { n: fmt.format(f.health) });
-}
 
 function Tile({ label, v, pick, extra }: { label: string; v: FacilityView; pick: (f: Facilities) => number; extra?: ReactNode }) {
   const n = pick(v.here);
@@ -38,21 +30,30 @@ function Tile({ label, v, pick, extra }: { label: string; v: FacilityView; pick:
   );
 }
 
-/** Schools, amenities and hospitals for a place, with per-10,000 rates against its province and the country. */
+/** Schools and amenities (shops and services) for a place, with per-10,000 rates against its province and the country. */
 export function FacilityStats({ v }: { v: FacilityView }) {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-x-8 gap-y-8 max-md:grid-cols-1">
+        <Tile label="Schools" v={v} pick={(f) => f.schools} extra={t('Campuses from kindergarten to university')} />
+        <Tile label="Amenities" v={v} pick={(f) => f.amenities} extra={t('Pharmacies, markets, shops, banks, police and fire stations')} />
+      </div>
+      <Note>{t('These count what is mapped, not everything that exists. Schools and shops come from OpenStreetMap, which is thorough in cities and patchy in rural towns, and city schools are larger, so cities can show fewer per person.')}</Note>
+    </>
+  );
+}
+
+/** Hospitals and every listed health facility for a place, with the same comparisons. */
+export function HealthFacilityStats({ v }: { v: FacilityView }) {
   const h = v.here;
   return (
     <>
-      <div className="grid grid-cols-3 gap-x-8 gap-y-8 max-md:grid-cols-1">
-        <Tile label="Schools" v={v} pick={(f) => f.schools} extra={t('Campuses from kindergarten to university')} />
-        <Tile label="Amenities" v={v} pick={(f) => f.amenities} extra={amenityMix(h)} />
+      <div className="grid grid-cols-2 gap-x-8 gap-y-8 max-md:grid-cols-1">
         <Tile label="Hospitals" v={v} pick={(f) => f.hospitals} extra={t('Named hospitals, medical centres and infirmaries')} />
+        <Tile label="Health facilities" v={v} pick={(f) => f.health} extra={t('Hospitals, clinics, rural health units and barangay health stations')} />
       </div>
-      {h.hospitals === 0 && <Note>{t('No hospital is listed in {place}. Rural health units and barangay health stations are counted under amenities; the nearest hospital may be in a neighbouring town.', { place: v.name })}</Note>}
-      <Note>
-        {t('These count what is mapped, not everything that exists. Schools and shops come from OpenStreetMap, which is thorough in cities and patchy in rural towns, and city schools are larger, so cities can show fewer per person.')}{' '}
-        {t('Health facilities are the UP WebGIS list of hospitals, rural health units and barangay health stations.')}
-      </Note>
+      {h.hospitals === 0 && <Note>{t('No hospital is listed in {place}, so the nearest one may be in a neighbouring town. Search an address to see the nearest hospital and every clinic and health station close by.', { place: v.name })}</Note>}
+      <Note>{t('Health facilities are the UP WebGIS list of hospitals, rural health units and barangay health stations. They count what is listed, not beds or quality.')}</Note>
     </>
   );
 }

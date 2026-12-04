@@ -8,7 +8,7 @@ import { summarize, type HierRegion, type TownPop } from './lib/regions';
 import App from './App';
 import { HeaderSearch, Shell } from './components/Shell';
 import { MonoTh, PageHero, Section, TableWrap, Wrap } from './components/ui';
-import { FACILITY_LEDE, FacilityStats } from './components/FacilityStats';
+import { FACILITY_LEDE, FacilityStats, HEALTH_LEDE, HealthFacilityStats } from './components/FacilityStats';
 import type { FacilityView } from './lib/facilities';
 import { CENSUS_SRC, HEALTH_SRC, OSM_SRC } from './lib/sources';
 import { Link } from './lib/router';
@@ -64,9 +64,14 @@ export function renderPlace(v: PlaceView) {
       )} />
       <Wrap className="flex flex-col gap-14 py-12 max-md:gap-10 max-md:py-8">
         {v.facilities && (
-          <Section id="amenities" title={t('Schools, health and amenities')} status="live" meta={t('OpenStreetMap and UP WebGIS, 2026')} sources={[OSM_SRC, HEALTH_SRC, CENSUS_SRC]} lede={t(FACILITY_LEDE)}>
-            <FacilityStats v={v.facilities} />
-          </Section>
+          <>
+            <Section id="amenities" title={t('Schools and amenities')} status="live" meta={t('OpenStreetMap, 2026')} sources={[OSM_SRC, CENSUS_SRC]} lede={t(FACILITY_LEDE)}>
+              <FacilityStats v={v.facilities} />
+            </Section>
+            <Section id="health" title={t('Hospitals and clinics')} status="live" meta={t('UP WebGIS, 2026')} sources={[HEALTH_SRC, CENSUS_SRC]} lede={t(HEALTH_LEDE)}>
+              <HealthFacilityStats v={v.facilities} />
+            </Section>
+          </>
         )}
         <section aria-labelledby="list-h" className={v.facilities ? 'border-t border-ed-rule pt-8' : undefined}>
           <h2 id="list-h" className="mb-6 font-serif-ed text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ed-ink max-md:text-[20px]">{v.listTitle}</h2>

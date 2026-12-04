@@ -95,8 +95,9 @@ function SearchRoute({ q }: { q: string }) {
 
 const COVERS: { topic: string; status: Status; what: string }[] = [
   { topic: 'Schools', status: 'live', what: 'Mapped schools, colleges and universities within 1 km.' },
+  { topic: 'Hospitals and clinics', status: 'live', what: 'The nearest hospital, plus clinics, birthing homes, rural health units and barangay health stations within 2 km.' },
   { topic: 'Transport', status: 'live', what: 'Rail stations, bus stops and ferry terminals within 1 km, from OpenStreetMap.' },
-  { topic: 'Amenities', status: 'live', what: 'Health facilities, pharmacies, markets, supermarkets, banks, police and fire stations nearby.' },
+  { topic: 'Amenities', status: 'live', what: 'Pharmacies, markets, supermarkets, banks, police and fire stations nearby.' },
   { topic: 'People', status: 'live', what: 'Barangay population, age structure and density from the 2020 census, compared with the city.' },
   { topic: 'Affluence', status: 'context', what: 'Poverty incidence for the city or municipality, 2018 to 2023, from PSA small area estimates.' },
   { topic: 'Housing', status: 'context', what: 'Median home prices and price change for the wider area, from the BSP property price index. No local rents yet.' },
