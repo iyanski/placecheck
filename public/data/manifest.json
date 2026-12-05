@@ -154,8 +154,8 @@
       "page": "https://download.geonames.org/export/zip/",
       "url": "https://download.geonames.org/export/zip/PH.zip",
       "licence": "CC BY 4.0",
-      "sha256": "203d897bb5270df92f47fc385c35236450012f8503e6004a0540504822249fca",
-      "built": "2026-12-05T13:55:51.417Z",
+      "sha256": "6a851ed65d26ec4219ac1f0e994ae37d85c3e0d74dd8a3cf3022d39806a25774",
+      "built": "2026-12-05T14:03:16.442Z",
       "output": "postal/zip.json",
       "rows": 2317,
       "matched": 2031,
@@ -179,5 +179,5 @@
       ]
     }
   },
-  "generated": "2026-12-05T13:55:51.417Z"
+  "generated": "2026-12-05T14:03:16.442Z"
 }
