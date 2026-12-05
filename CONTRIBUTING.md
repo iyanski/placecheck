@@ -45,7 +45,7 @@ npm run dev            # http://localhost:5173
 
 - `.env` is optional. Without `VITE_MAP_API_KEY` the site uses Nominatim and OpenStreetMap, which is all you need for most work. If you add a Google key, keep it in `.env` (gitignored). Never commit it, paste it into an issue, or print it in logs.
 - Node 22 or newer.
-- Hosted datasets are committed under `public/data/`, so you don't need to rebuild data to work on the site. To rebuild, run `npm run data`, or `npm run data -- census` (or `poverty`, `housing`, `map`, `places`, `facilities`) for one dataset. Source downloads go to `data/raw/` and are never committed.
+- Hosted datasets are committed under `public/data/`, so you don't need to rebuild data to work on the site. To rebuild, run `npm run data`, or `npm run data -- census` (or `poverty`, `housing`, `map`, `places`, `postal`, `facilities`) for one dataset. Source downloads go to `data/raw/` and are never committed.
 - `data/manual/` holds values transcribed by hand from PDFs (BSP property prices). Each entry cites its page; keep it that way when you update it.
 - The MCP server for AI assistants lives in `mcp/`. Run it locally with `npm run mcp:dev` (`http://localhost:8787/mcp`) or `npm run mcp:stdio`. Its tools are read-only and reuse `src/lib`; a change to a report section usually needs a matching change in `mcp/summaries.ts`.
 

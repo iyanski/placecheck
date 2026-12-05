@@ -114,6 +114,7 @@ flowchart LR
 | [Small Area Poverty Estimates](https://psa.gov.ph/statistics/poverty-sae/stat-tables) | PSA | Affluence (poverty incidence, 2018 to 2023) | City/municipality | PSA terms |
 | [Residential Property Price Index](https://www.bsp.gov.ph/Media_And_Research/RPPI/RPPI-Report-2026-Q1.pdf) | Bangko Sentral ng Pilipinas | Housing (median prices, Q1 2026) | Five BSP areas | BSP terms |
 | [Critical facilities](https://huggingface.co/datasets/bettergovph/critical-facilities) | UP WebGIS, via BetterGov.PH | Hospitals and health facilities per city | Point, city | Licence to confirm |
+| [GeoNames postal codes](https://www.geonames.org/postal-codes/) | GeoNames, following the PHLPost ZIP code list | ZIP codes on place pages, ZIP search | City/municipality; post office area in Metro Manila and a few cities | CC BY 4.0 |
 | [World Air Quality Index](https://aqicn.org/api/) (optional, live) | WAQI Project, from monitoring networks | Air quality right now at the nearest station | Station within 25 km | WAQI API terms (live only, attribution) |
 | [Philippine Cities Air Quality Index Data](https://www.kaggle.com/datasets/bwandowando/philippine-cities-air-quality-index-data-2026) | OpenWeather Air Pollution API, collected by BwandoWando on Kaggle | Air quality (last 12 months, hourly) | About 140 modelled points | ODbL (© OpenWeather); Kaggle copy CC0 |
 
@@ -123,6 +124,7 @@ Rules the code follows:
 - **Code vintages reconciled.** The 2020 census predates the 2026 PSGC: Negros Occidental, Negros Oriental and Siquijor are moved to the Negros Island Region (18), Sulu to Region IX (09), and Manila’s sub-municipalities rolled up to the city. Covered by unit tests.
 - **Suspect data flagged, not shown as fact.** CrimeWatch’s population table repeats one set of figures for some same-named municipalities; those are marked.
 - **Points placed by coordinates, not names.** 16 of the air quality dataset's points were geocoded to a same-named place elsewhere (its "Antipolo" is in Nueva Ecija, "Dagupan" in Cagayan). Each point is named after the city or municipality its coordinates fall in, and a report says when it is showing a point in another town and how far away.
+- **ZIP codes matched carefully, not guessed.** GeoNames' old PSGC codes don't match today's, so each ZIP is matched to a town by name within its province, then by where its point falls, but only for GeoNames' better-placed points; its estimated points often sit in the next town. Renamed towns and institutions with a known town are fixed by hand in `data/manual/postal-overrides.json` with a reason for each. The handful that stay ambiguous (a zone split between two towns) are left out rather than guessed. Post office area names are as GeoNames lists them, and some are dated (Fort Bonifacio is still under Makati there).
 - **Estimates labelled.** Noise is a proximity heuristic (major roads, rail, airports, nightlife) and carries an *Estimate* tag.
 
 ## Accessibility, privacy and security
@@ -158,6 +160,7 @@ Without a Google key the site works fully on Nominatim and OpenStreetMap.
 | `npm run data -- poverty` | PSA small area poverty estimates from the workbooks in `data/raw/` (names containing "sae"), matched to current PSGC codes: `public/data/poverty/sae.json` |
 | `npm run data -- housing` | BSP property prices from `data/manual/bsp-rppi.json` (transcribed from the quarterly PDF), with every city mapped to its BSP area: `public/data/housing/rppi.json` |
 | `npm run data -- places` | Region, province and city/municipality names and PSGC codes for place search: `public/data/places/index.json` |
+| `npm run data -- postal` | ZIP codes: downloads GeoNames' Philippine postal file (`PH.zip`) into `data/raw/` and matches each ZIP to a city or municipality, by name first, then by the town its point falls in, with hand-checked fixes in `data/manual/postal-overrides.json`: `public/data/postal/zip.json`. Institutional ZIPs (camps, agencies, PO boxes) are left out and unmatched rows are listed in the manifest. Part of plain `npm run data`; `--force` downloads a fresh copy. |
 | `npm run data -- air` | Air quality: downloads each month's files from the Kaggle datasets into `data/raw/air/` (about 9 MB a month, only new or changed files), summarises the last 12 complete months per point and places each point in its city/municipality: `public/data/air/aqi.json`. Not part of the default run. Works without a Kaggle account; set `KAGGLE_API_TOKEN`, or `KAGGLE_USERNAME` and `KAGGLE_KEY`, or keep `~/.kaggle/kaggle.json`, if anonymous downloads get rate-limited. Run it monthly. |
 | `npm run data -- health` | Health facilities for the report's Hospitals and clinics section: downloads BetterGov's critical-facilities file (UP WebGIS, about 9 MB) into `data/raw/` and splits it into 0.2° cells, `public/data/health/cells/{x}_{y}.json` plus `index.json`, so a report reads only the few cells around its point. Also part of plain `npm run data`; skips the rebuild when the source hasn't changed (`--force` downloads a fresh copy). Licence still being confirmed with BetterGov.PH, so these files aren't offered as an Open data download. |
 | `npm run build:vercel` | `npm run build`, then bundle the MCP server and write Vercel's Build Output API folder (`.vercel/output`) |
@@ -248,6 +251,7 @@ PlaceCheck is also a [Model Context Protocol](https://modelcontextprotocol.io) s
 | `geocode_address` | Candidates for an address, landmark or pasted coordinates, with precision (exact, street, area) |
 | `search_places` | Regions, provinces, cities, municipalities and barangays by name, with PSGC codes. `"San Isidro, Nueva Ecija"` narrows by province; `"Lahug, Cebu City"` finds a barangay. |
 | `get_place_profile` | Area-wide figures for any PSGC code, region down to barangay |
+| `lookup_zip_code` | The city or municipality for a 4-digit ZIP code (with the post office area where a city has several), or every ZIP code of a city by PSGC code. `search_places` also accepts a ZIP, and `get_place_profile` and `get_area_report` include the town's `zipCodes`. |
 | `list_barangays` | Every barangay in a city or municipality with population and median age |
 | `list_sources` | Sources, licences and limits |
 

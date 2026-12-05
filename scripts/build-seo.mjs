@@ -40,6 +40,10 @@ const readJson = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : n
 const census = readJson(join(POP, 'index.json')) ?? {};
 if (!Object.keys(census).length) console.warn('build-seo: no census data in public/data/pop2020 (npm run data); population is left out of directory pages');
 const cityDoc = (psgc) => readJson(join(POP, `${psgc}.json`));
+// ZIP codes per town: [[zip, post office area], ...] (public/data/postal/zip.json).
+const postal = readJson(join(ROOT, 'public/data/postal/zip.json'))?.towns ?? {};
+const zipsOf = (psgc) => (postal[psgc] ?? []).map(([zip, area]) => ({ zip, area }));
+const zipLabel = (zs) => { const s = zs.map((z) => z.zip).sort(); return !s.length ? '' : s.length === 1 ? s[0] : `${s[0]}–${s.at(-1)}`; };
 const sum = (xs) => xs.reduce((s, x) => s + (x ?? 0), 0);
 const fmt = (n) => n.toLocaleString('en');
 
@@ -209,7 +213,7 @@ try {
           : t('{place}: {n} cities and municipalities.', { place: `${p.name}, ${r.name}`, n: p.children.length }),
         facilities: facOf('province', p.psgc, p.name),
         listTitle: t('Cities and municipalities'),
-        rows: p.children.map((c) => ({ name: c.name, kind: c.kind, href: `${pPath}${c.psgc}/`, population: totalOf(c), barangays: census[c.psgc]?.barangays })),
+        rows: p.children.map((c) => ({ name: c.name, kind: c.kind, href: `${pPath}${c.psgc}/`, zip: zipLabel(zipsOf(c.psgc)) || undefined, population: totalOf(c), barangays: census[c.psgc]?.barangays })),
       }));
 
       for (const c of p.children) {
@@ -218,6 +222,10 @@ try {
         const bgys = doc ? Object.values(doc.barangays).sort(byName) : [];
         at(cPath);
         const cm = placeMeta(c.name, p.name);
+        const zips = zipsOf(c.psgc);
+        const zipLine = !zips.length ? '' : zips.length === 1
+          ? ` ${t('Its ZIP code is {zip}.', { zip: zips[0].zip })}`
+          : ` ${t('It has {n} ZIP codes, {range}.', { n: zips.length, range: zipLabel(zips) })}`;
         const facts = !doc ? ''
           : doc.totals.medianAge != null
             ? ` ${t('In the 2020 census it had {pop} people in {n} barangays, with a median age of {age}.', { pop: fmt(doc.totals.total), n: bgys.length, age: doc.totals.medianAge })}`
@@ -225,11 +233,13 @@ try {
         emit(cPath, { title: fullTitle(cm.title), description: cm.description, jsonld: [
           crumbsLd([placesCrumb, { name: r.name, href: rPath }, { name: p.name, href: pPath }, { name: c.name, href: cPath }]),
           { '@type': 'AdministrativeArea', name: c.name, identifier: `PSGC ${c.psgc}`, containedInPlace: { '@type': 'AdministrativeArea', name: p.name },
+            ...(zips.length && { address: { '@type': 'PostalAddress', addressLocality: c.name, addressRegion: p.name, addressCountry: 'PH', postalCode: zips.find((z) => !z.area)?.zip ?? zips[0].zip } }),
             ...(doc && { additionalProperty: { '@type': 'PropertyValue', name: 'Population (2020 census)', value: doc.totals.total } }) },
         ] }, R.renderPlace({
           path: cPath, title: c.name, crumbs: [placesCrumb, { name: r.name, href: rPath }, { name: p.name, href: pPath }],
-          lede: `${IN_KIND[c.kind] ? t(IN_KIND[c.kind], { place: `${p.name}, ${r.name}` }) : `${p.name}, ${r.name}.`}${facts} ${t('Open the page for an area report on any barangay: schools, transport and amenities nearby, and flood and landslide hazard.')}`,
+          lede: `${IN_KIND[c.kind] ? t(IN_KIND[c.kind], { place: `${p.name}, ${r.name}` }) : `${p.name}, ${r.name}.`}${facts}${zipLine} ${t('Open the page for an area report on any barangay: schools, transport and amenities nearby, and flood and landslide hazard.')}`,
           facilities: facOf('municity', c.psgc, c.name, { psgc: p.psgc, name: p.name }),
+          zips: zips.length > 1 ? zips : undefined,
           listTitle: t('Barangays'), rows: bgys.map((b) => ({ name: b.name, population: b.total })),
         }));
       }

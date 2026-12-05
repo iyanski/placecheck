@@ -81,7 +81,7 @@ jobs:
             echo "### Data script summary"
             echo
             echo '```'
-            grep -E '^(summary:|census:|poverty:|housing:|map:|places:|health:|facilities:|air:)' data.log | grep -v ' tiles checked' || true
+            grep -E '^(summary:|census:|poverty:|housing:|map:|places:|postal:|health:|facilities:|air:)' data.log | grep -v ' tiles checked' || true
             echo '```'
             if [ -n "${{ steps.data.outputs.failed }}" ]; then
               echo

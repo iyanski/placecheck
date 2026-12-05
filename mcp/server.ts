@@ -14,6 +14,7 @@ import { regionalCrime, populationFor } from '../src/lib/crimewatch';
 import { censusIndex } from '../src/lib/directory';
 import type { Area, AreaChain } from '../src/lib/boundaries';
 import { placesUrl } from '../src/lib/urls';
+import { parseZip, placesForZip, zipsFor } from '../src/lib/postal';
 import { findAddress, geocoderName, type GeoHit } from './geocoder';
 import { censusDoc, placeByPsgc, searchPlaces, isPsgc, type PlaceEntry, type PlaceRef } from './places';
 import * as S from './summaries';
@@ -23,6 +24,7 @@ export const VERSION = '0.1.0';
 const INSTRUCTIONS = `PlaceCheck answers "what is it like to live here?" for any address in the Philippines, with every figure traced to an open source.
 - For an address or landmark, call get_area_report with the address (or lat/lon). It covers schools, amenities and transport within 1 km, noise, the barangay's population, poverty, housing prices, facilities in the city, air quality over the last 12 months, flood/landslide/storm-surge hazards at the point and regional crime.
 - For a named city, municipality, province, region or barangay without an address, call search_places, then get_place_profile with its PSGC code.
+- For a ZIP code, or a town's ZIP codes, call lookup_zip_code.
 - Crime data stops at the region (that is all the PNP publishes). Cite sources and caveats when you relay figures, and lead with schools, amenities and transport before hazards and crime.`;
 
 const siteUrl = () => (process.env.SITE_URL || 'https://placecheck.bettergov.ph').replace(/\/+$/, '');
@@ -92,6 +94,7 @@ export function createServer(): McpServer {
     const live = S.take(parts.liveAir, 'live air quality', errors);
     if (parts.hazards.state === 'error') errors.hazards = S.publicError(parts.hazards.error);
     else if (parts.hazards.state === 'ok' && parts.hazards.value.every((h) => h.error)) errors.hazards = 'The hazard maps did not respond';
+    const zipCodes = chain.municity ? await zipsFor(chain.municity.psgc).catch((e: Error) => { errors['ZIP codes'] = S.publicError(e.message); return undefined; }) : undefined;
     const fac = chain.municity
       ? await facilitiesFor('municity', chain.municity.psgc, chain.municity.name, chain.province && { psgc: chain.province.psgc, name: chain.province.name }).catch((e: Error) => { errors.facilities = S.publicError(e.message); return undefined; })
       : undefined;
@@ -99,6 +102,7 @@ export function createServer(): McpServer {
     return json({
       point: { ...point, ...(place && { matched: place.label, precision: place.precision, geocoder: place.source }) },
       location: S.location(chain),
+      zipCodes: S.zipCodes(zipCodes),
       ...(site && { placecheckUrl: `${site}/?${new URLSearchParams({ q: place?.label ?? `${point.lat}, ${point.lon}`, lat: point.lat.toFixed(6), lon: point.lon.toFixed(6) })}` }),
       schools: pois && S.schools(pois),
       healthCare: care && S.health(care),
@@ -120,7 +124,7 @@ export function createServer(): McpServer {
 
   server.registerTool('search_places', {
     title: 'Search Philippine places by name',
-    description: 'Finds regions, provinces, cities, municipalities and barangays by name and returns their PSGC codes and parents. Narrow with commas: "San Isidro, Nueva Ecija", or "Lahug, Cebu City" for a barangay (barangays are only searched inside the city named after the comma).',
+    description: 'Finds regions, provinces, cities, municipalities and barangays by name (or a city by its 4-digit ZIP code) and returns their PSGC codes and parents. Narrow with commas: "San Isidro, Nueva Ecija", or "Lahug, Cebu City" for a barangay (barangays are only searched inside the city named after the comma).',
     inputSchema: {
       query: z.string().min(2).max(200),
       level: z.enum(['region', 'province', 'municity', 'barangay']).optional().describe('municity = city or municipality'),
@@ -128,6 +132,11 @@ export function createServer(): McpServer {
     },
     annotations: { ...READ_ONLY, openWorldHint: false },
   }, async ({ query, level, limit }) => {
+    const zip = parseZip(query);
+    if (zip) {
+      const towns = await placesForZip(zip);
+      return json({ query, zip, results: towns.map((t) => ({ psgc: t.psgc, name: t.name, kind: 'City or municipality', level: 'municity', ...(t.area && { postOfficeArea: t.area }), province: t.province, region: t.region })) });
+    }
     if (isPsgc(query)) {
       const p = await placeByPsgc(query);
       return json({ query, results: p ? [placeOut(p)] : [] });
@@ -138,7 +147,7 @@ export function createServer(): McpServer {
 
   server.registerTool('get_place_profile', {
     title: 'Profile of a city, municipality, province, region or barangay',
-    description: 'Area-wide figures for a PSGC code (from search_places): population and age (2020 census), poverty incidence, BSP housing prices, counts of schools, hospitals, health facilities and shops per 10,000 people compared with the province and the Philippines, air quality for a city or municipality the air quality dataset samples, and regional crime. For a barangay, its census figures within its city. No point-level hazards or walking-distance amenities; use get_area_report for an address.',
+    description: 'Area-wide figures for a PSGC code (from search_places): ZIP codes of a city or municipality, population and age (2020 census), poverty incidence, BSP housing prices, counts of schools, hospitals, health facilities and shops per 10,000 people compared with the province and the Philippines, air quality for a city or municipality the air quality dataset samples, and regional crime. For a barangay, its census figures within its city. No point-level hazards or walking-distance amenities; use get_area_report for an address.',
     inputSchema: { psgc: z.string().regex(/^\d{9,10}$/).describe('9 or 10-digit PSGC code') },
     annotations: READ_ONLY,
   }, async ({ psgc }) => {
@@ -149,7 +158,7 @@ export function createServer(): McpServer {
     const town = p.municity;
     const province = p.province && { psgc: p.province.psgc, name: p.province.name };
 
-    const [crime, pov, home, fac, census, cw, popDocs, airQ] = await Promise.all([
+    const [crime, pov, home, fac, census, cw, popDocs, airQ, zipCodes] = await Promise.all([
       soft('crime', () => regionalCrime(p.region.psgc)),
       town ? soft('poverty', () => povertyFor(town.psgc)) : undefined,
       town ? soft('housing', () => housingFor(town.psgc)) : undefined,
@@ -158,6 +167,7 @@ export function createServer(): McpServer {
       town ? soft('population growth', () => populationFor({ region: asArea(p.region, 'region'), province: p.province && asArea(p.province, 'province'), municity: asArea(town, 'municity') } as AreaChain)) : undefined,
       p.level === 'province' || p.level === 'region' ? soft('people', () => Promise.all([loadFacilityDocs(), censusIndex()])) : undefined,
       p.level === 'municity' ? soft('air quality', () => airForTown(p.psgc)) : undefined,
+      town ? soft('ZIP codes', () => zipsFor(town.psgc)) : undefined,
     ]);
 
     let people: unknown;
@@ -183,6 +193,7 @@ export function createServer(): McpServer {
       place: placeOut(p),
       ...(site && p.level !== 'barangay' && { placecheckUrl: site + placesUrl(...codes) }),
       people,
+      zipCodes: S.zipCodes(zipCodes),
       facilities: S.facilities(fac),
       poverty: S.poverty(pov) ?? provincePoverty,
       housing: S.housing(home),
@@ -191,6 +202,30 @@ export function createServer(): McpServer {
       ...(Object.keys(errors).length && { unavailable: errors }),
       sources: S.SOURCES,
     });
+  });
+
+  server.registerTool('lookup_zip_code', {
+    title: 'Philippine ZIP codes',
+    description: 'Either the city or municipality a 4-digit ZIP code belongs to (with the post office area for cities that have several, such as Metro Manila and Davao), or every ZIP code of a city or municipality by PSGC code. From GeoNames (CC BY 4.0), following the PHLPost list; institutional ZIP codes (camps, agencies, PO boxes) are not included.',
+    inputSchema: {
+      zip: z.string().regex(/^\d{4}$/).optional().describe('A 4-digit ZIP code'),
+      psgc: z.string().regex(/^\d{9,10}$/).optional().describe('City or municipality PSGC code from search_places'),
+    },
+    annotations: { ...READ_ONLY, openWorldHint: false },
+  }, async ({ zip, psgc }) => {
+    const site = siteUrl();
+    if (zip) {
+      const towns = await placesForZip(zip);
+      if (!towns.length) return fail(`No city or municipality in the ZIP code list has ${zip}. It may be an institutional ZIP code, or not in GeoNames' list.`);
+      return json({ zip, places: towns.map((t) => ({ psgc: t.psgc, name: t.name, ...(t.area && { postOfficeArea: t.area }), province: t.province, region: t.region, ...(site && { placecheckUrl: site + placesUrl(t.region.psgc, t.province.psgc, t.psgc) }) })), source: S.POSTAL_SOURCE });
+    }
+    if (psgc) {
+      const p = await placeByPsgc(psgc);
+      const town = p?.municity;
+      if (!p || !town) return fail(`No city or municipality with PSGC ${psgc}. Use search_places to find codes.`);
+      return json({ place: placeOut({ ...town, region: p.region, province: p.province, level: 'municity' }), zipCodes: S.zipCodes(await zipsFor(town.psgc)) ?? [], source: S.POSTAL_SOURCE });
+    }
+    return fail('Pass a 4-digit zip, or a city or municipality psgc.');
   });
 
   server.registerTool('list_barangays', {
@@ -221,6 +256,7 @@ export function createServer(): McpServer {
       'Hazards are Project NOAH maps; earthquake, liquefaction and volcanic hazards are not included.',
       'Air quality is OpenWeather’s modelled hourly air quality for about 140 sampled points (mostly cities), not ground monitor readings; places more than 25 km from a point have none.',
       'Simplified boundaries can place a point near a border in the neighbouring barangay.',
+      'ZIP codes come from GeoNames’ copy of the PHLPost list, matched to towns by name and location; post office area names are as listed there and some are dated.',
     ],
     geocoder: geocoderName(),
     code: 'https://github.com/iyanski/placecheck (MIT)',

@@ -13,7 +13,8 @@ import type { BgyCensus } from '../src/lib/census';
 import { per10k, type FacilityView, type Facilities } from '../src/lib/facilities';
 import { goodOrFair, PM25_GUIDE, type Air } from '../src/lib/air';
 import { AQI_BANDS, type LiveAir } from '../src/lib/waqi';
-import { AIR_SRC, BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, NOAH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../src/lib/sources';
+import { AIR_SRC, BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, NOAH_SRC, OSM_SRC, POSTAL_SRC, RPPI_SRC, SAE_SRC } from '../src/lib/sources';
+import type { ZipArea } from '../src/lib/postal';
 
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 const m = (n: number) => Math.round(n);
@@ -179,7 +180,14 @@ export function crime(metrics: Metric[] | undefined, region: { psgc: string; nam
   };
 }
 
-export const SOURCES = [OSM_SRC, HEALTH_SRC, CENSUS_SRC, CW_SRC, SAE_SRC, RPPI_SRC, AIR_SRC, NOAH_SRC, BOUNDARY_SRC].map((s) => ({ name: s.label, url: s.href }));
+export const SOURCES = [OSM_SRC, HEALTH_SRC, CENSUS_SRC, CW_SRC, SAE_SRC, RPPI_SRC, AIR_SRC, NOAH_SRC, BOUNDARY_SRC, POSTAL_SRC].map((s) => ({ name: s.label, url: s.href }));
+export const POSTAL_SOURCE = { name: POSTAL_SRC.label, url: POSTAL_SRC.href };
+
+/** A town's ZIP codes: [{ zip, postOfficeArea? }], the area only for towns with several. */
+export function zipCodes(list?: ZipArea[]) {
+  if (!list?.length) return undefined;
+  return list.map((z) => ({ zip: z.zip, ...(z.area && { postOfficeArea: z.area }) }));
+}
 
 /** Value of a part, or undefined; failures are collected for the response's `unavailable` list. */
 export function take<T>(l: Loadable<T>, name: string, errors: Record<string, string>): T | undefined {

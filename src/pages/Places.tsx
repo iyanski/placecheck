@@ -17,9 +17,11 @@ import { currentLocale, t } from '../i18n';
 import { tr } from '../i18n/rich';
 import { Link } from '../lib/router';
 import { placesUrl, reportUrl } from '../lib/urls';
-import { AIR_SRC, BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
+import { AIR_SRC, BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, OSM_SRC, POSTAL_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
+import { loadPostal, zipLabel, zipsFor, zipsIn, type PostalDoc, type ZipArea } from '../lib/postal';
 import { facilitiesFor, loadFacilityDocs, type FacDoc, type FacilityLevel } from '../lib/facilities';
 import { FACILITY_LEDE, FacilityStats } from '../components/FacilityStats';
+import { ZipChip, ZipSection } from '../components/ZipTable';
 import { CrimeStats, CrimeWatchLink } from '../components/Report';
 import { SectionTabs } from '../components/SectionTabs';
 import { DirectoryHero, GroupNav, PlaceFinder, RegionGroups } from '../components/RegionDirectory';
@@ -128,6 +130,7 @@ function PlacePage({ codes }: { codes: string[] }) {
           <Chip className="border-ed-rule-strong text-ed-ink-2">{kindOf(area)}</Chip>
           <Chip className="border-ed-rule-strong text-ed-ink-2">PSGC {area.psgc}</Chip>
           {area.level !== 'region' && <Chip className="border-ed-rule-strong text-ed-ink-3">{fmt.format(Math.round(area.areaKm2))} km²</Chip>}
+          {codes.length === 3 && <ZipChip psgc={area.psgc} />}
         </div>
       </PageHero>
       <SectionTabs>
@@ -255,11 +258,11 @@ const num = (v: number | null | undefined, digits = 0) => (v == null ? '–' : d
 function ProvinceBody({ chain }: { chain: Partial<AreaChain> }) {
   const prov = chain.province!, region = chain.region!;
   const list = useLoad(async () => {
-    const [ms, idx, fac] = await Promise.all([municities(prov.psgc), censusIndex().catch((): CensusIndex => ({})), loadFacilityDocs().then(([f]) => f).catch((): FacDoc | undefined => undefined)]);
+    const [ms, idx, fac, postal] = await Promise.all([municities(prov.psgc), censusIndex().catch((): CensusIndex => ({})), loadFacilityDocs().then(([f]) => f).catch((): FacDoc | undefined => undefined), loadPostal().catch((): PostalDoc | undefined => undefined)]);
     const at = (psgc: string, k: string) => { const r = fac?.towns[psgc]; return r ? r[fac!.kinds.indexOf(k)] ?? 0 : undefined; };
-    return ms.map((m) => ({ m, c: idx[m.psgc], schools: at(m.psgc, 'schools'), hospitals: at(m.psgc, 'hospitals'), amenities: fac?.towns[m.psgc] ? at(m.psgc, 'health')! + at(m.psgc, 'amenities')! : undefined }));
+    return ms.map((m) => ({ m, c: idx[m.psgc], zip: postal ? zipLabel(zipsIn(postal, m.psgc)) : undefined, schools: at(m.psgc, 'schools'), hospitals: at(m.psgc, 'hospitals'), amenities: fac?.towns[m.psgc] ? at(m.psgc, 'health')! + at(m.psgc, 'amenities')! : undefined }));
   }, [prov.psgc]);
-  type Row = { m: DirEntry; c?: CensusIndex[string]; schools?: number; hospitals?: number; amenities?: number };
+  type Row = { m: DirEntry; c?: CensusIndex[string]; zip?: string; schools?: number; hospitals?: number; amenities?: number };
   return (
     <>
       <Async value={list} loading={t('Loading cities and municipalities')}>
@@ -277,11 +280,12 @@ function ProvinceBody({ chain }: { chain: Partial<AreaChain> }) {
                 </StatGrid>
               </Section>
               <FacilitiesSection level="province" area={prov} />
-              <Section id="areas" title={t('Cities and municipalities')} status="live" sources={[CENSUS_SRC, BOUNDARY_SRC, OSM_SRC, HEALTH_SRC]}>
+              <Section id="areas" title={t('Cities and municipalities')} status="live" sources={[CENSUS_SRC, BOUNDARY_SRC, OSM_SRC, HEALTH_SRC, POSTAL_SRC]}>
                 <SortTable<Row> rows={rows} initial="name" filterLabel={t('Filter by name')} caption={t('Cities and municipalities in {place}', { place: prov.name })} rowKey={(r) => r.m.psgc}
                   cols={[
                     { key: 'name', label: t('Name'), get: (r) => r.m.name, render: (r) => <Link href={placesUrl(region.psgc, prov.psgc, r.m.psgc)} className="text-ed-navy underline underline-offset-2 hover:text-ed-navy-2">{r.m.name}</Link> },
                     { key: 'kind', label: t('Type'), get: (r) => kindOf(r.m) },
+                    { key: 'zip', label: t('ZIP'), get: (r) => r.zip || null, render: (r) => <span className="font-mono-ed tabular-nums">{r.zip || '–'}</span> },
                     { key: 'pop', label: t('Population 2020'), right: true, get: (r) => r.c?.total, render: (r) => num(r.c?.total) },
                     { key: 'density', label: t('Per km²'), right: true, get: (r) => (r.c && r.m.areaKm2 ? r.c.total / r.m.areaKm2 : null), render: (r) => num(r.c && r.m.areaKm2 ? r.c.total / r.m.areaKm2 : null) },
                     { key: 'age', label: t('Median age'), right: true, get: (r) => r.c?.medianAge, render: (r) => num(r.c?.medianAge, 1) },
@@ -305,21 +309,22 @@ type BgyRow = DirEntry & { pop?: CensusDoc['barangays'][string] };
 function CityBody({ chain }: { chain: AreaChain }) {
   const city = chain.municity!;
   const data = useLoad(async () => {
-    const [bgys, census, cw, poverty, housing, air] = await Promise.all([
+    const [bgys, census, cw, poverty, housing, air, zips] = await Promise.all([
       barangays(city.psgc).catch((): DirEntry[] => []),
       barangayCensus(chain).catch((): BgyCensus | undefined => undefined),
       populationFor(chain).catch((): PopRow | undefined => undefined),
       povertyFor(city.psgc).catch((): Poverty | undefined => undefined),
       housingFor(city.psgc).catch((): Housing | undefined => undefined),
       airForTown(city.psgc).catch((): Air | undefined => undefined),
+      zipsFor(city.psgc).catch((): ZipArea[] => []),
     ]);
     const doc = census ? await fetchDoc(city.psgc) : undefined;
-    return { bgys: bgys.map((b): BgyRow => ({ ...b, pop: doc?.barangays[b.psgc] })), census, cw, doc, poverty, housing, air };
+    return { bgys: bgys.map((b): BgyRow => ({ ...b, pop: doc?.barangays[b.psgc] })), census, cw, doc, poverty, housing, air, zips };
   }, [city.psgc]);
   return (
     <>
       <Async value={data} loading={t('Loading census and barangays')}>
-        {({ bgys, census, cw, doc, poverty, housing, air }) => {
+        {({ bgys, census, cw, doc, poverty, housing, air, zips }) => {
           const tot = census?.city;
           const ranked = [...bgys].filter((b) => b.pop).sort((a, b) => b.pop!.total - a.pop!.total);
           return (
@@ -357,6 +362,8 @@ function CityBody({ chain }: { chain: AreaChain }) {
                   <AirStats air={air} here={city.name} />
                 </Section>
               )}
+
+              {zips.length > 1 && <ZipSection place={city.name} zips={zips} />}
 
               <Section id="barangays" title={t('Barangays ({n})', { n: bgys.length })} status="live" meta={t('Pick one for its area report')} sources={[CENSUS_SRC, BOUNDARY_SRC]}>
                 {bgys.length === 0 ? <Note>{t('The boundary source has no barangay shapes for this place.')}</Note> : (

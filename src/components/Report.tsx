@@ -18,6 +18,7 @@ import { placesUrl } from '../lib/urls';
 import type { AreaChain } from '../lib/boundaries';
 import { fmt, metres } from '../lib/format';
 import { Async, Chip, MonoTh, Note, Section, Stat, StatGrid, WarnFlag, Wrap } from './ui';
+import { ZipChip } from './ZipTable';
 import { t } from '../i18n';
 import { tr } from '../i18n/rich';
 
@@ -119,6 +120,7 @@ function Hero({ place, areas }: { place: Place; areas: ReportParts['areas'] }) {
         </p>
         <div className="mt-4 flex flex-wrap gap-1.5">
           {code && <Chip className="border-ed-rule-strong text-ed-ink-2">PSGC {code.psgc}</Chip>}
+          {c?.municity && <ZipChip psgc={c.municity.psgc} href={placesUrl(c.region.psgc, c.province?.psgc, c.municity.psgc)} />}
           {code?.approximate && <WarnFlag title={t('The point fell just outside every simplified boundary; the nearest one was used')}>{t('Boundary match approximate')}</WarnFlag>}
           {place.precision !== 'exact' && <WarnFlag title={t('The geocoder could only place this address at street or area level')}>{place.precision === 'street' ? t('Located to street level') : t('Located to area level')}</WarnFlag>}
           <Chip className="border-ed-rule-strong text-ed-ink-3">{place.lat.toFixed(5)}, {place.lon.toFixed(5)}</Chip>

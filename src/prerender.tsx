@@ -11,6 +11,7 @@ import { MonoTh, PageHero, Section, TableWrap, Wrap } from './components/ui';
 import { FACILITY_LEDE, FacilityStats } from './components/FacilityStats';
 import type { FacilityView } from './lib/facilities';
 import { CENSUS_SRC, HEALTH_SRC, OSM_SRC } from './lib/sources';
+import { ZipSection } from './components/ZipTable';
 import { Link } from './lib/router';
 import { t } from './i18n';
 
@@ -32,7 +33,7 @@ export function renderDirectory(tree: HierRegion[], pop?: TownPop) {
   );
 }
 
-export type Row = { name: string; href?: string; kind?: string; population?: number; barangays?: number };
+export type Row = { name: string; href?: string; kind?: string; zip?: string; population?: number; barangays?: number };
 export type PlaceView = {
   path: string;
   title: string;
@@ -41,6 +42,8 @@ export type PlaceView = {
   listTitle: string;
   rows: Row[];
   facilities?: FacilityView;
+  /** A city's ZIP codes when it has several (one per post office area). */
+  zips?: { zip: string; area: string }[];
 };
 
 const num = (n?: number) => (n == null ? '' : n.toLocaleString('en'));
@@ -48,6 +51,7 @@ const num = (n?: number) => (n == null ? '' : n.toLocaleString('en'));
 export function renderPlace(v: PlaceView) {
   const pop = v.rows.some((r) => r.population != null);
   const bgys = v.rows.some((r) => r.barangays != null);
+  const zip = v.rows.some((r) => r.zip);
   return renderToString(
     <Shell path={v.path} search={<HeaderSearch />}>
       <PageHero title={v.title} lede={v.lede} crumbs={v.crumbs.length > 0 && (
@@ -68,12 +72,13 @@ export function renderPlace(v: PlaceView) {
             <FacilityStats v={v.facilities} />
           </Section>
         )}
-        <section aria-labelledby="list-h" className={v.facilities ? 'border-t border-ed-rule pt-8' : undefined}>
+        {v.zips && <ZipSection place={v.title} zips={v.zips} />}
+        <section aria-labelledby="list-h" className={v.facilities || v.zips ? 'border-t border-ed-rule pt-8' : undefined}>
           <h2 id="list-h" className="mb-6 font-serif-ed text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ed-ink max-md:text-[20px]">{v.listTitle}</h2>
           <TableWrap>
             <table className="w-full border-collapse text-[15px]">
               <thead className="border-b border-ed-ink">
-                <tr><MonoTh>{t('Name')}</MonoTh>{pop && <MonoTh right>{t('Population (2020)')}</MonoTh>}{bgys && <MonoTh right>{t('Barangays')}</MonoTh>}</tr>
+                <tr><MonoTh>{t('Name')}</MonoTh>{zip && <MonoTh>{t('ZIP')}</MonoTh>}{pop && <MonoTh right>{t('Population (2020)')}</MonoTh>}{bgys && <MonoTh right>{t('Barangays')}</MonoTh>}</tr>
               </thead>
               <tbody>
                 {v.rows.map((r) => (
@@ -82,6 +87,7 @@ export function renderPlace(v: PlaceView) {
                       {r.href ? <Link href={r.href} className="text-ed-navy underline underline-offset-2">{r.name}</Link> : r.name}
                       {r.kind && <span className="ml-2 font-mono-ed text-[11px] uppercase tracking-[0.1em] text-ed-ink-3">{t(r.kind)}</span>}
                     </td>
+                    {zip && <td className="py-2.5 pr-4 font-mono-ed tabular-nums">{r.zip ?? ''}</td>}
                     {pop && <td className="py-2.5 text-right tabular-nums">{num(r.population)}</td>}
                     {bgys && <td className="py-2.5 text-right tabular-nums">{num(r.barangays)}</td>}
                   </tr>

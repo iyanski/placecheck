@@ -78,12 +78,18 @@ describe('HTTP endpoint', () => {
     const c = new Client({ name: 'test', version: '1' });
     await c.connect(new StreamableHTTPClientTransport(url));
     const { tools } = await c.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(['geocode_address', 'get_area_report', 'get_place_profile', 'list_barangays', 'list_sources', 'search_places']);
+    expect(tools.map((t) => t.name).sort()).toEqual(['geocode_address', 'get_area_report', 'get_place_profile', 'list_barangays', 'list_sources', 'lookup_zip_code', 'search_places']);
     expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
     const r = await c.callTool({ name: 'list_barangays', arguments: { municity_psgc: '0731100000' } });
     const body = JSON.parse((r.content as { text: string }[])[0].text);
     expect(body.barangays).toHaveLength(30);
     expect(body.barangays[0].population).toBeGreaterThanOrEqual(body.barangays[1].population);
+    const call = async (name: string, args: Record<string, unknown>) => JSON.parse(((await c.callTool({ name, arguments: args })).content as { text: string }[])[0].text);
+    expect((await call('lookup_zip_code', { zip: '6015' })).places).toEqual([expect.objectContaining({ psgc: '0731100000', name: 'City of Lapu-Lapu', province: expect.objectContaining({ name: 'Cebu' }) })]);
+    expect((await call('lookup_zip_code', { zip: '1101' })).places[0]).toMatchObject({ name: 'Quezon City', postOfficeArea: expect.stringContaining('Diliman') });
+    expect((await call('lookup_zip_code', { psgc: '0731100000' })).zipCodes).toEqual([{ zip: '6015' }, { zip: '6016', postOfficeArea: 'Mactan Airport' }]);
+    expect((await call('search_places', { query: 'ZIP 2900' })).results).toEqual([expect.objectContaining({ name: 'City of Laoag', level: 'municity' })]);
+    expect((await call('get_place_profile', { psgc: '0731100000' })).zipCodes[0]).toEqual({ zip: '6015' });
     await c.close();
   });
   it('answers CORS preflight and plain GETs, and rejects bad JSON', async () => {

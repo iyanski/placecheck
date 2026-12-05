@@ -6,6 +6,7 @@ import { emptyReport, loadReport, type ReportParts } from '../lib/report';
 import { Link, navigate } from '../lib/router';
 import { reportUrl, searchUrl, placesUrl } from '../lib/urls';
 import { regions, type DirEntry } from '../lib/directory';
+import { parseZip, placesForZip, type ZipPlace } from '../lib/postal';
 import { DEFAULT_DESCRIPTION, pageMeta, reportMeta, useMeta } from '../lib/seo';
 import { t } from '../i18n';
 import { tr } from '../i18n/rich';
@@ -44,13 +45,24 @@ function ReportRoute({ place }: { place: Place }) {
   return <Report place={place} parts={parts} />;
 }
 
-/** Free-text search: Google's top match when configured, else Nominatim with a "which did you mean" list. */
+/**
+ * Free-text search: Google's top match when configured, else Nominatim with a "which did you mean" list.
+ * A four-digit ZIP code goes to its town's page instead (or a list, for the few shared ZIPs).
+ */
 function SearchRoute({ q }: { q: string }) {
-  const [state, setState] = useState<{ error?: string; results?: Place[] }>({});
+  const [state, setState] = useState<{ error?: string; results?: Place[]; zips?: ZipPlace[] }>({});
   useMeta({ title: t('Search: {q}', { q }), description: t(DEFAULT_DESCRIPTION), noindex: true });
   useEffect(() => {
     let live = true;
     (async () => {
+      const zip = parseZip(q);
+      if (zip) {
+        const towns = await placesForZip(zip);
+        if (!live) return;
+        if (towns.length === 1) return navigate(placesUrl(towns[0].region.psgc, towns[0].province.psgc, towns[0].psgc), { replace: true });
+        if (towns.length) return setState({ zips: towns });
+        return setState({ error: t('No place in our ZIP code list has {zip}. Try the town or barangay name instead.', { zip }) });
+      }
       const coords = parseCoords(q);
       if (coords) return navigate(reportUrl({ ...coords, label: q, precision: 'exact' }), { replace: true });
       if (googleEnabled) {
@@ -75,7 +87,19 @@ function SearchRoute({ q }: { q: string }) {
       <PageHero title={t('Which place did you mean?')} lede={tr('Results for {q}.', { q: <strong className="font-semibold text-ed-ink">{q}</strong> })} />
       <Wrap className="py-8">
         {state.error && <Note tone="warn"><span role="alert">{state.error}</span></Note>}
-        {!state.error && !state.results && <Loading>{t('Searching…')}</Loading>}
+        {!state.error && !state.results && !state.zips && <Loading>{t('Searching…')}</Loading>}
+        {state.zips && (
+          <ul className="m-0 max-w-3xl list-none border-t border-ed-ink p-0">
+            {state.zips.map((z) => (
+              <li key={z.psgc} className="border-b border-ed-rule">
+                <Link href={placesUrl(z.region.psgc, z.province.psgc, z.psgc)} className="block py-3 no-underline hover:bg-ed-navy-tint">
+                  <span className="block text-[15px] text-ed-ink">{z.name}{z.area && `: ${z.area}`}</span>
+                  <span className="font-mono-ed text-[10px] uppercase tracking-[0.14em] text-ed-ink-3">{t('ZIP {zip}', { zip: z.zip })} · {z.province.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
         {state.results && (
           <ul className="m-0 max-w-3xl list-none border-t border-ed-ink p-0">
             {state.results.map((r) => (

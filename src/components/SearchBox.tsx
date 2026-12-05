@@ -1,8 +1,12 @@
 // Search field with Google Places suggestions (ARIA 1.2 combobox). Without a Google key, or if
-// Google fails, it is a plain field and submit goes to Nominatim.
+// Google fails, it is a plain field and submit goes to Nominatim. A four-digit ZIP code suggests the
+// towns it belongs to instead, from PlaceCheck's own ZIP list, with or without Google.
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { Place } from '../lib/geocode';
 import { googleEnabled, resolve, suggest, type Suggestion } from '../lib/google';
+import { placesForZip, parseZip, type ZipPlace } from '../lib/postal';
+import { navigate } from '../lib/router';
+import { placesUrl } from '../lib/urls';
 import { t } from '../i18n';
 
 type Props = {
@@ -23,6 +27,8 @@ export function SearchBox({ big, tone = 'paper', value, busy, onChange, onSubmit
   const id = useId();
   const listId = `${id}-list`;
   const [items, setItems] = useState<Suggestion[]>([]);
+  const [zipHits, setZips] = useState<ZipPlace[]>([]);
+  const zips = parseZip(value) ? zipHits : []; // stale once the text stops being a ZIP
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [picking, setPicking] = useState(false);
@@ -30,9 +36,18 @@ export function SearchBox({ big, tone = 'paper', value, busy, onChange, onSubmit
   const seq = useRef(0);
 
   useEffect(() => {
-    if (!googleEnabled || !typed.current) return;
+    if (!typed.current) return;
     const t = value.trim();
-    if (t.length < MIN_CHARS) return;
+    const zip = parseZip(t);
+    if (zip) {
+      const n = ++seq.current;
+      placesForZip(zip).then(
+        (z) => { if (n === seq.current) { setItems([]); setZips(z); setActive(-1); setOpen(true); } },
+        (e: unknown) => { if (n === seq.current) { setZips([]); console.warn('ZIP code list unavailable:', e); } },
+      );
+      return;
+    }
+    if (!googleEnabled || t.length < MIN_CHARS) return;
     const n = ++seq.current;
     const h = setTimeout(() => {
       suggest(t).then(
@@ -55,22 +70,30 @@ export function SearchBox({ big, tone = 'paper', value, busy, onChange, onSubmit
     finally { setPicking(false); }
   };
 
+  const pickZip = (z: ZipPlace) => {
+    close();
+    typed.current = false;
+    navigate(placesUrl(z.region.psgc, z.province.psgc, z.psgc));
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (open && active >= 0 && zips[active]) return void pickZip(zips[active]);
     if (open && active >= 0 && items[active]) return void pick(items[active]);
     close();
     typed.current = false;
     onSubmit(value);
   };
 
+  const count = zips.length || items.length;
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (!open || !items.length) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => (i + 1) % items.length); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => (i <= 0 ? items.length - 1 : i - 1)); }
+    if (!open || !count) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => (i + 1) % count); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => (i <= 0 ? count - 1 : i - 1)); }
     else if (e.key === 'Escape') { e.preventDefault(); close(); }
   };
 
-  const showList = open && items.length > 0;
+  const showList = open && count > 0;
   const h = big ? 'h-14 text-lg' : 'h-11 text-[15px]';
   const navy = tone === 'navy';
 
@@ -82,16 +105,27 @@ export function SearchBox({ big, tone = 'paper', value, busy, onChange, onSubmit
           id={id} value={value} autoComplete="off" spellCheck={false}
           role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={showList && active >= 0 ? `${id}-o${active}` : undefined}
-          onChange={(e) => { typed.current = true; if (e.target.value.trim().length < MIN_CHARS) { seq.current++; setItems([]); } onChange(e.target.value); }}
+          onChange={(e) => { typed.current = true; if (e.target.value.trim().length < MIN_CHARS) { seq.current++; setItems([]); setZips([]); } onChange(e.target.value); }}
           onKeyDown={onKey}
-          onFocus={() => items.length && setOpen(true)}
+          onFocus={() => count && setOpen(true)}
           onBlur={() => setTimeout(close, 120)}
           placeholder={big ? t('Try: {place}', { place: 'Session Road, Baguio' }) : t('Try: {place}', { place: 'Poblacion, Davao City' })}
           className={`w-full border ${navy ? 'border-white focus:outline-white' : 'border-ed-ink focus:outline-ed-navy'} bg-ed-paper px-4 font-sans-ed text-ed-ink placeholder:italic placeholder:text-ed-ink-3 focus:outline-2 ${h}`}
         />
         <div hidden={!showList} className="absolute inset-x-0 top-full z-30 border border-t-0 border-ed-ink bg-ed-paper shadow-[0_8px_24px_rgba(12,27,51,0.12)]">
           <ul id={listId} role="listbox" aria-label={t('Suggested places')} className="m-0 list-none p-0">
-            {items.map((s, i) => (
+            {zips.map((z, i) => (
+              <li
+                key={z.psgc} id={`${id}-o${i}`} role="option" aria-selected={i === active}
+                onMouseDown={(e) => { e.preventDefault(); pickZip(z); }}
+                onMouseEnter={() => setActive(i)}
+                className={`cursor-pointer border-b border-ed-rule px-4 py-2.5 text-left ${i === active ? 'bg-ed-paper-2' : ''}`}
+              >
+                <span className="block font-sans-ed text-[15px] font-medium text-ed-ink">{z.name}{z.area && <span className="font-normal text-ed-ink-2">: {z.area}</span>}</span>
+                <span className="block font-sans-ed text-[13px] text-ed-ink-3">{t('ZIP {zip}', { zip: z.zip })} · {z.province.name}</span>
+              </li>
+            ))}
+            {!zips.length && items.map((s, i) => (
               <li
                 key={s.id} id={`${id}-o${i}`} role="option" aria-selected={i === active}
                 onMouseDown={(e) => { e.preventDefault(); pick(s); }}
@@ -104,7 +138,7 @@ export function SearchBox({ big, tone = 'paper', value, busy, onChange, onSubmit
             ))}
           </ul>
           {/* Required attribution for Places results shown without a Google map. */}
-          <p className="m-0 px-4 py-1.5 text-right font-sans-ed text-[11px] text-ed-ink-3" translate="no">Google Maps</p>
+          {!zips.length && <p className="m-0 px-4 py-1.5 text-right font-sans-ed text-[11px] text-ed-ink-3" translate="no">Google Maps</p>}
         </div>
       </div>
       <button type="submit" disabled={busy || picking}
