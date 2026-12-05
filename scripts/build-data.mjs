@@ -4,7 +4,7 @@
 // own files and is deliberately not touched here.
 //
 //   npm run data              build from the source files in data/raw/ (the census downloads once if missing)
-//   npm run data -- census    one dataset: census | poverty | housing | map | places | facilities | air | index
+//   npm run data -- census    one dataset: census | poverty | housing | map | places | postal | facilities | air | index
 //   add --force               rebuild even when the source is unchanged
 //
 // Outputs:
@@ -16,6 +16,7 @@
 //   public/data/map/facilities.json            mapped schools, hospitals and amenities per city (OpenStreetMap), for the map
 //   public/data/air/aqi.json                   air quality per sampled point, last 12 months (OpenWeather via Kaggle), for area reports
 //   public/data/places/index.json              region -> province/district -> city/municipality names and PSGC codes, for place search (MCP server)
+//   public/data/postal/zip.json                ZIP codes per city/municipality (GeoNames, CC BY 4.0), for place pages and ZIP search
 //   public/data/manifest.json                  provenance: source URL, retrieval time, SHA-256, counts
 //
 // Each dataset is built into a temporary folder, checked, and only then swapped in, so a failed or
@@ -36,6 +37,7 @@ import { BOUNDARY_BASE } from './lib/hierarchy.mjs';
 import { LEVELS, createAccumulator, kaggleSlug, mislabelled, monthsEnding, summarise } from './lib/air.mjs';
 import { KINDS, PH_BBOX, Z, breaks, countFacilities, countHealth, locator, tileX, tileY } from './lib/facilities.mjs';
 import { CELL_DEG, healthCells } from './lib/health.mjs';
+import { matchZips, parseGeonames, postalDoc } from './lib/postal.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const RAW = join(ROOT, 'data/raw');
@@ -308,6 +310,65 @@ async function buildPlacesFile(manifest) {
   swapInto(tmp, join(OUT, 'places'));
   manifest.datasets.places = { built: new Date().toISOString(), output: 'places/index.json', page: 'https://github.com/faeldon/philippines-json-maps', regions: regions.length, provinces: provinces.length, towns: towns.length };
   console.log(`places: ${regions.length} regions, ${provinces.length} provinces/districts, ${towns.length} towns`);
+  return 'updated';
+}
+
+// ---- postal codes ---------------------------------------------------------------------------
+
+const POSTAL = {
+  title: 'Philippine ZIP codes from the GeoNames postal code dump (CC BY 4.0), which follows the PHLPost ZIP code list',
+  page: 'https://download.geonames.org/export/zip/',
+  url: 'https://download.geonames.org/export/zip/PH.zip',
+  file: 'geonames-postal-PH.zip',
+  overrides: join(ROOT, 'data/manual/postal-overrides.json'),
+  // About 2,300 rows: some 2,000 geographic ZIPs plus a few hundred institutional ones (no province).
+  expect: { rows: [2_000, 2_800], towns: [1_550, 1_700], unmatched: [0, 40] },
+};
+
+async function buildPostalFile(manifest) {
+  const zipPath = join(RAW, POSTAL.file);
+  // GeoNames updates the file in place, so fetch it fresh on a forced run.
+  if (FORCE) rmSync(zipPath, { force: true });
+  await download(POSTAL.url, zipPath);
+  const { unzipSync, strFromU8 } = await import('fflate');
+  const entry = unzipSync(readFileSync(zipPath), { filter: (f) => f.name === 'PH.txt' })['PH.txt'];
+  if (!entry) throw new Error(`no PH.txt in ${POSTAL.file}`);
+  const rows = parseGeonames(strFromU8(entry));
+  check('postal: rows', rows.length, POSTAL.expect.rows);
+  const regions = await hierarchy(RAW, 'postal');
+  if (!regions.length) throw new Error('no PSGC hierarchy (offline and nothing cached)');
+  const overrides = Object.fromEntries(Object.entries(JSON.parse(readFileSync(POSTAL.overrides, 'utf8')).zips).map(([zip, o]) => [zip, o.psgc]));
+  const locate = locator(await municityAreas(regions));
+  const { matched, skipped, unmatched } = matchZips(rows, regions, locate, overrides);
+  const doc = postalDoc(matched, {
+    source: 'GeoNames postal codes (CC BY 4.0), following the PHLPost ZIP code list',
+    sourceUrl: POSTAL.page,
+    licence: 'CC BY 4.0, © GeoNames (geonames.org)',
+    note: 'towns[psgc] = [[zip, area], ...]. area names the post office area for cities with several ZIP codes, and is empty for the ZIP of the town itself. Matched to PSGC by PlaceCheck: by name, then by where GeoNames puts the point, with hand-checked fixes in data/manual/postal-overrides.json. Institutional ZIP codes (camps, agencies, PO boxes) are left out.',
+  });
+  const nTowns = Object.keys(doc.towns).length;
+  check('postal: towns with a ZIP code', nTowns, POSTAL.expect.towns);
+  check('postal: rows not matched to a town', unmatched.length, POSTAL.expect.unmatched);
+  const text = JSON.stringify(doc);
+  const sha = await sha256(zipPath);
+  if (!FORCE && manifest.datasets.postal && sameAs(join(OUT, 'postal/zip.json'), text)) {
+    console.log('postal: same as the published file; nothing to do');
+    return 'unchanged';
+  }
+  const tmp = join(OUT, 'postal.tmp');
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  writeFileSync(join(tmp, 'zip.json'), text);
+  swapInto(tmp, join(OUT, 'postal'));
+  const how = {};
+  for (const m of matched) how[m.how] = (how[m.how] ?? 0) + 1;
+  manifest.datasets.postal = {
+    title: POSTAL.title, page: POSTAL.page, url: POSTAL.url, licence: 'CC BY 4.0', sha256: sha, built: new Date().toISOString(), output: 'postal/zip.json',
+    rows: rows.length, matched: matched.length, matchedBy: how, institutional: skipped.length, towns: nTowns,
+    unmatched: unmatched.map((r) => `${r.zip} ${r.place} (${r.province})`),
+  };
+  console.log(`postal: ${matched.length} ZIP rows in ${nTowns} towns (${Object.entries(how).map(([k, v]) => `${v} by ${k}`).join(', ')}); ${skipped.length} institutional left out`);
+  if (unmatched.length) console.log(`postal: ${unmatched.length} rows matched no town:\n  ${unmatched.map((r) => `${r.zip} ${r.place} (${r.province})`).join('\n  ')}`);
   return 'updated';
 }
 
@@ -664,6 +725,7 @@ if (!only || only === 'poverty') await run('poverty', buildPovertyFile);
 if (!only || only === 'housing') await run('housing', buildHousingFile);
 if (!only || only === 'map') await run('map', buildMapFile);
 if (!only || only === 'places') await run('places', buildPlacesFile);
+if (!only || only === 'postal') await run('postal', buildPostalFile);
 if (only === 'facilities') await run('facilities', buildFacilitiesFile);
 if (only === 'air') await run('air', buildAirFile);
 if (!only || only === 'health') await run('health', buildHealthFile);

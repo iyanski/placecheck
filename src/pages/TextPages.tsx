@@ -121,6 +121,7 @@ const SOURCES: { name: string; href: string; publisher: string; used: string; le
   { name: 'Critical facilities', href: 'https://huggingface.co/datasets/bettergovph/critical-facilities', publisher: 'UP WebGIS, via BetterGov.PH', used: 'Hospitals, rural health units and barangay health stations per city, and the facilities near each address', level: 'Point', licence: 'Being confirmed with BetterGov.PH', vintage: '2026 extract' },
   { name: 'Residential Property Price Index', href: 'https://www.bsp.gov.ph/Media_And_Research/RPPI/RPPI-Report-2026-Q1.pdf', publisher: 'Bangko Sentral ng Pilipinas', used: 'Housing', level: 'Five areas (NCR, Balance GMA, Metro Cebu, Metro Mindanao, other)', licence: 'BSP terms', vintage: 'Q1 2026' },
   { name: 'World Air Quality Index (live)', href: 'https://aqicn.org/api/', publisher: 'World Air Quality Index Project, from government and other monitoring networks', used: 'Air quality right now, when enabled', level: 'Nearest station within 25 km', licence: 'WAQI API terms: live use only, no caching, attribution required', vintage: 'Live' },
+  { name: 'ZIP codes (postal codes)', href: 'https://www.geonames.org/postal-codes/', publisher: 'GeoNames, following the PHLPost ZIP code list; matched to PSGC towns by PlaceCheck', used: 'ZIP codes on place pages and in search', level: 'City/municipality; post office area in Metro Manila and a few cities', licence: 'CC BY 4.0', vintage: 'GeoNames postal export, refreshed monthly' },
   { name: 'Philippine Cities Air Quality Index Data', href: 'https://www.kaggle.com/datasets/bwandowando/philippine-cities-air-quality-index-data-2026', publisher: 'OpenWeather Air Pollution API, collected by BwandoWando on Kaggle', used: 'Air quality', level: 'About 140 points, modelled', licence: 'ODbL (© OpenWeather); Kaggle copy CC0', vintage: 'Last 12 complete months' },
 ];
 
@@ -163,6 +164,7 @@ function OpenData() {
           <li>Census 2020 by barangay: one file per city or municipality, about 9 MB in all. Open a city in the <Link href="/places/">Places directory</Link> or fetch it by PSGC code, below.</li>
           <li><a href={`${DATA_BASE}/poverty/sae.json`} download>Poverty incidence, 2018 to 2023</a> (one file, about 220 KB): PSA small area estimates for every city and municipality, keyed by current PSGC code.</li>
           <li><a href={`${DATA_BASE}/housing/rppi.json`} download>Property prices, Q1 2026</a> (about 6 KB): BSP median prices and price change for its five areas, and which area each city or municipality belongs to.</li>
+          <li><a href={`${DATA_BASE}/postal/zip.json`} download>ZIP codes</a> (about 55 KB): the ZIP codes of 1,632 cities and municipalities keyed by PSGC code, with post office areas for cities that have several. From GeoNames’ copy of the PHLPost list.</li>
           <li><a href={`${DATA_BASE}/air/aqi.json`} download>Air quality, last 12 months</a> (about 50 KB): for each point OpenWeather’s data samples, its city or municipality, the share of hours at each air quality level, mean PM2.5, PM10, NO₂, O₃, SO₂ and CO, and PM2.5 by month.</li>
         </ul>
       </Part>
@@ -175,6 +177,7 @@ function OpenData() {
               <tr className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code>{base}/pop2020/index.json</code></td><td className="py-2.5">{'{ psgc: { name, total, medianAge, barangays } }'}</td></tr>
               <tr className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code>{base}/pop2020/{'{municityPsgc}'}.json</code></td><td className="py-2.5">City totals and every barangay: total, male, female, ages 0–14, 15–64, 65+, median age. Example: <a href={`${DATA_BASE}/pop2020/0731100000.json`}>Lapu-Lapu</a>.</td></tr>
               <tr className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code>{base}/poverty/sae.json</code></td><td className="py-2.5">{'{ years, areas: { psgc: { name, est: { year: [incidence, cv, ciLow, ciHigh] } } } }'}, in percent.</td></tr>
+              <tr className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code>{base}/postal/zip.json</code></td><td className="py-2.5">{'{ towns: { psgc: [[zip, postOfficeArea], ...] } }'}; the area is empty for a town’s main ZIP code.</td></tr>
             </tbody>
           </table>
         </TableWrap>
@@ -182,6 +185,7 @@ function OpenData() {
       <Part id="licence" title="Licence and credit">
         <p>The air quality file is an adapted database of OpenWeather data and is shared under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>: credit “Air quality data © OpenWeather” and PlaceCheck, and share changes under the same licence.</p>
         <p>Census files are derived from the PSA 2020 Census of Population and Housing as published on HDX under CC BY. Credit the PSA as the source and PlaceCheck for the conversion. Codes were updated to the 2026 PSGC as described in the <Link href="/methodology/">methodology</Link>.</p>
+        <p>The ZIP code file is derived from the <a href="https://www.geonames.org/postal-codes/">GeoNames</a> postal code export under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: credit GeoNames and PlaceCheck. It follows PHLPost’s ZIP code list but is not an official PHLPost publication; check with PHLPost for anything that must be exact.</p>
       </Part>
     </Page>
   );
@@ -192,8 +196,9 @@ function OpenData() {
 const TOOLS: [string, string][] = [
   ['get_area_report', 'Everything for one address or point: schools, amenities and transport within 1 km, hospitals, clinics and health centres within 2 km with the nearest hospital, a noise estimate, the barangay’s 2020 census, city poverty, BSP housing prices, facility counts for the city, air quality over the last 12 months, Project NOAH hazards at the exact point and regional crime.'],
   ['geocode_address', 'Turns an address, landmark or pasted coordinates into map points, with how precisely each one pins the address.'],
-  ['search_places', 'Finds regions, provinces, cities, municipalities and barangays by name and returns their PSGC codes. “San Isidro, Nueva Ecija” narrows by province; “Lahug, Cebu City” finds a barangay.'],
+  ['search_places', 'Finds regions, provinces, cities, municipalities and barangays by name, or a city by its ZIP code, and returns their PSGC codes. “San Isidro, Nueva Ecija” narrows by province; “Lahug, Cebu City” finds a barangay.'],
   ['get_place_profile', 'Area-wide figures for any PSGC code, from region down to barangay: population and ages, poverty, housing prices, facilities per 10,000 people compared with the province and the country, and regional crime.'],
+  ['lookup_zip_code', 'The city or municipality a 4-digit ZIP code belongs to, or every ZIP code of a city or municipality.'],
   ['list_barangays', 'Every barangay in a city or municipality with its 2020 population and median age.'],
   ['list_sources', 'Where each figure comes from, its licence, and what the data can’t tell you.'],
 ];

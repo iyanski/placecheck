@@ -10,3 +10,4 @@ export const RPPI_SRC = { label: 'BSP Residential Property Price Index, Q1 2026'
 export const HEALTH_SRC = { label: 'UP WebGIS critical facilities (hospitals, rural health units, barangay health stations), via BetterGov critical-facilities', href: 'https://huggingface.co/datasets/bettergovph/critical-facilities' };
 export const AIR_SRC = { label: 'Air quality © OpenWeather (ODbL), via BwandoWando’s Philippine Cities Air Quality Index dataset on Kaggle', href: 'https://www.kaggle.com/datasets/bwandowando/philippine-cities-air-quality-index-data-2026' };
 export const WAQI_SRC = { label: 'World Air Quality Index Project (live station readings)', href: 'https://aqicn.org/' };
+export const POSTAL_SRC = { label: 'ZIP codes: GeoNames (CC BY 4.0), following the PHLPost ZIP code list', href: 'https://www.geonames.org/postal-codes/' };

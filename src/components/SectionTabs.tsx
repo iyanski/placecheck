@@ -5,7 +5,7 @@ import { t } from '../i18n';
 /** Short tab names for section ids; anything else uses its heading. */
 const SHORT: Record<string, string> = {
   people: 'People', amenities: 'Schools & amenities', affluence: 'Affluence', housing: 'Housing',
-  air: 'Air', barangays: 'Barangays', crime: 'Crime',
+  air: 'Air', postal: 'ZIP codes', barangays: 'Barangays', crime: 'Crime',
 };
 
 /**

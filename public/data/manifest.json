@@ -148,7 +148,36 @@
       "barangays": 42041,
       "files": 1642,
       "population": 109033245
+    },
+    "postal": {
+      "title": "Philippine ZIP codes from the GeoNames postal code dump (CC BY 4.0), which follows the PHLPost ZIP code list",
+      "page": "https://download.geonames.org/export/zip/",
+      "url": "https://download.geonames.org/export/zip/PH.zip",
+      "licence": "CC BY 4.0",
+      "sha256": "203d897bb5270df92f47fc385c35236450012f8503e6004a0540504822249fca",
+      "built": "2026-12-05T13:55:51.417Z",
+      "output": "postal/zip.json",
+      "rows": 2317,
+      "matched": 2031,
+      "matchedBy": {
+        "name": 1570,
+        "point": 39,
+        "spelling": 21,
+        "manual": 37,
+        "prefix": 4,
+        "city": 360
+      },
+      "institutional": 280,
+      "towns": 1632,
+      "unmatched": [
+        "2023 CSEZ, Clark (Province of Pampanga)",
+        "5421 Buenavista (Province of Masbate)",
+        "7022 Don Mariano Marcos (Province of Zamboanga del Sur)",
+        "8319 Malixi (Province of Surigao del Sur)",
+        "9308 Macador Andong (Province of Lanao del Sur)",
+        "4034 Laguna Technopark (Province of Laguna)"
+      ]
     }
   },
-  "generated": "2026-12-04T01:34:47.503Z"
+  "generated": "2026-12-05T13:55:51.417Z"
 }
