@@ -4,7 +4,7 @@
 // own files and is deliberately not touched here.
 //
 //   npm run data              build from the source files in data/raw/ (the census downloads once if missing)
-//   npm run data -- census    one dataset: census | poverty | housing | map | places | postal | facilities | air | index
+//   npm run data -- census    one dataset: census | poverty | housing | map | places | postal | facilities | air | zonal | index
 //   add --force               rebuild even when the source is unchanged
 //
 // Outputs:
@@ -17,6 +17,8 @@
 //   public/data/air/aqi.json                   air quality per sampled point, last 12 months (OpenWeather via Kaggle), for area reports
 //   public/data/places/index.json              region -> province/district -> city/municipality names and PSGC codes, for place search (MCP server)
 //   public/data/postal/zip.json                ZIP codes per city/municipality (GeoNames, CC BY 4.0), for place pages and ZIP search
+//   public/data/zonal/index.json               BIR zonal values averaged per region, province and town, with the map's colour breaks
+//   public/data/zonal/towns/<PSGC>.json        BIR zonal values for one town: every current entry, per barangay, with its source
 //   public/data/manifest.json                  provenance: source URL, retrieval time, SHA-256, counts
 //
 // Each dataset is built into a temporary folder, checked, and only then swapped in, so a failed or
@@ -33,11 +35,14 @@ import { buildPoverty } from './lib/poverty.mjs';
 import { buildHousingDoc } from './lib/housing.mjs';
 import { hierarchy } from './lib/hierarchy.mjs';
 import { buildMapDoc } from './lib/mapdata.mjs';
-import { BOUNDARY_BASE } from './lib/hierarchy.mjs';
+import { BOUNDARY_BASE, pad } from './lib/hierarchy.mjs';
 import { LEVELS, createAccumulator, kaggleSlug, mislabelled, monthsEnding, summarise } from './lib/air.mjs';
 import { KINDS, PH_BBOX, Z, breaks, countFacilities, countHealth, locator, tileX, tileY } from './lib/facilities.mjs';
 import { CELL_DEG, healthCells } from './lib/health.mjs';
 import { matchZips, parseGeonames, postalDoc } from './lib/postal.mjs';
+import { GROUPS, GroupAcc, NEWEST_FIRST, cmpOrder, csvParser, doLabel, normClass, placeKey, rdoKey, scaleBreaks, sheetOrder, boundaryCode, boundaryTown, zonalValue, zoneKeys } from './lib/zonal.mjs';
+import { unzipSync } from 'fflate';
+import { createGunzip } from 'node:zlib';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const RAW = join(ROOT, 'data/raw');
@@ -709,6 +714,340 @@ async function buildAirFile(manifest) {
   return 'updated';
 }
 
+// ---- BIR zonal values -----------------------------------------------------------------------
+
+const ZONAL = {
+  title: 'BIR zonal values (Department Orders per Revenue District Office), with PSGC codes added in the zonal-values site-build handover',
+  page: 'https://www.bir.gov.ph/zonal-values',
+  // The handover ZIP isn't downloadable from BIR as such: drop it in data/raw/ or pass --zonal=<path>.
+  zip: /^zonal_values_site_build_.*\.zip$/,
+  csv: 'bir_zonal_values_psgc_hierarchy_fixed_with_source_urls.csv.gz',
+  // 1,924,932 entries from 147 attachments in the 2026-12-07 handover; most towns have one current revision.
+  expect: { rows: [1_500_000, 2_500_000], towns: [1_200, 1_700], current: [300_000, 1_200_000] },
+};
+
+function zonalSource() {
+  const arg = args.find((a) => a.startsWith('--zonal='))?.slice(8) ?? process.env.ZONAL_SRC;
+  if (arg) return arg.replace(/^~(?=\/)/, homedir());
+  const found = readdirSync(RAW).filter((f) => ZONAL.zip.test(f)).sort();
+  if (!found.length) throw new Error(`no zonal_values_site_build_*.zip in ${RAW} (or pass --zonal=<path>)`);
+  return join(RAW, found[found.length - 1]);
+}
+
+/** Streams the handover CSV out of the ZIP, calling fn(row, col) for every data row. */
+async function eachZonalRow(zipPath, fn) {
+  const files = unzipSync(readFileSync(zipPath), { filter: (f) => f.name.endsWith(ZONAL.csv) });
+  const gz = Object.values(files)[0];
+  if (!gz) throw new Error(`${ZONAL.csv} not found in ${zipPath}`);
+  let col = null;
+  const parser = csvParser((row) => {
+    if (!col) { col = Object.fromEntries(row.map((h, i) => [h.replace(/^﻿/, ''), i])); return; }
+    fn(row, col);
+  });
+  const stream = Readable.from([Buffer.from(gz)]).pipe(createGunzip());
+  stream.setEncoding('utf8');
+  for await (const chunk of stream) parser.push(chunk);
+  parser.end();
+}
+
+/** Barangay codes and names per town from the boundary files the map draws, cached in data/raw. */
+async function boundaryBarangays(towns) {
+  const cache = join(RAW, 'zonal-boundary-barangays.json');
+  const have = readJsonIf(cache) ?? {};
+  const todo = towns.filter((c) => !(c in have));
+  let i = 0, failed = 0;
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (i < todo.length) {
+      const c = todo[i++];
+      try {
+        const res = await fetch(`${BOUNDARY_BASE}/municities/lowres/bgysubmuns-municity-${Number(c)}.topo.0.001.json`);
+        if (res.status === 404) { have[c] = {}; continue; }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const topo = await res.json();
+        have[c] = Object.fromEntries(Object.values(topo.objects)[0].geometries
+          .filter((g) => g.properties.geo_level === 'Bgy').map((g) => [pad(g.properties.adm4_psgc), String(g.properties.adm4_en)]));
+      } catch { failed++; }
+    }
+  }));
+  if (todo.length) writeFileSync(cache, JSON.stringify(have));
+  if (failed) console.warn(`zonal: ${failed} boundary files could not be read; their barangays are listed but not checked`);
+  return have;
+}
+
+const STATUS = { unmatched: 'u', unmatched_parent_not_resolved: 'p', collective_not_single_barangay: 'c', ambiguous: 'a', no_value: 'n' };
+
+async function buildZonalFile(manifest) {
+  const zipPath = zonalSource();
+  const sha = await sha256(zipPath);
+  const prev = manifest.datasets.bir_zonal;
+  if (!FORCE && prev?.sha256 === sha && existsSync(join(OUT, 'zonal/index.json'))) {
+    console.log('zonal: source unchanged; nothing to do (--force to rebuild)');
+    return 'unchanged';
+  }
+  const places = readJsonIf(join(OUT, 'places/index.json'));
+  if (!places) throw new Error('needs public/data/places/index.json (npm run data -- places) for the province and region of each town');
+  const where = new Map(); // town -> { province, region, name }
+  const byName = new Map(); // placeKey(town name) -> [town]
+  const provKey = new Map(); // province -> placeKey(name)
+  for (const r of places.regions) for (const p of r.children) {
+    provKey.set(p.psgc, placeKey(p.name.replace(/\(Not a Province\)/i, '')));
+    for (const m of p.children) {
+      where.set(m.psgc, { province: p.psgc, region: r.psgc, name: m.name });
+      for (const k of new Set([placeKey(m.name), placeKey(m.name).replace(/ /g, '')])) byName.set(k, [...(byName.get(k) ?? []), m.psgc]);
+    }
+  }
+  /** Towns a workbook's name could mean: "MAKATICITY", "ST. BERNARD" and "MAC ARTHUR" included. */
+  const townsNamed = (name) => {
+    const k = placeKey(name);
+    for (const v of [k, k.replace(/CITY$/, '').trim(), k.replace(/^ST /, 'SAINT ')]) {
+      const c = byName.get(v) ?? byName.get(v.replace(/ /g, ''));
+      if (c) return c;
+    }
+    return [];
+  };
+
+  // Pass 1: which worksheet is the current revision for each RDO and town. Workbooks keep every DO
+  // since the 1990s, and a town split between RDOs (Quezon City, Davao, Makati) has one per RDO.
+  const sheets = new Map(); // `${rdo}|${town}` -> Map(sheetKey -> { order, n, matched })
+  const rdoRegions = new Map(); // rdo -> Map(region -> rows)
+  const rdoProvinces = new Map(); // rdo -> Set(province)
+  // ~62k rows carry no city or municipality code because the handover couldn't match the workbook's
+  // town name ("MUNOZ, NUEVA ECIJA", all of Guimaras and Agusan del Sur). They are matched here by
+  // name, within the provinces the same RDO covers, and only when exactly one town fits.
+  const unnamed = new Map(); // `${rdo}|${municipality_raw}` -> Map(sheetKey -> { order, n })
+  const named = new Map(); // `${rdo}|${municipality_raw}` -> town
+  let total = 0, noTown = 0;
+  const townOf = (row, col) => boundaryTown(row[col.municipality_code]) || named.get(`${rdoKey(row[col.bir_rdo])}|${row[col.municipality_raw].trim()}`);
+  await eachZonalRow(zipPath, (row, col) => {
+    total++;
+    const rdo = rdoKey(row[col.bir_rdo]);
+    const sheetKey = `${row[col.source_attachment_path]}|${row[col.source_workbook]}|${row[col.source_sheet]}`;
+    const town = boundaryTown(row[col.municipality_code]);
+    if (!town) {
+      const raw = row[col.municipality_raw].trim();
+      if (!raw) { noTown++; return; }
+      const uk = `${rdo}|${raw}`;
+      let m = unnamed.get(uk);
+      if (!m) unnamed.set(uk, (m = new Map()));
+      const s = m.get(sheetKey);
+      if (s) s.n++; else m.set(sheetKey, { order: sheetOrder(row[col.source_sheet]), n: 1 });
+      return;
+    }
+    const key = `${rdo}|${town}`;
+    let m = sheets.get(key);
+    if (!m) sheets.set(key, (m = new Map()));
+    let s = m.get(sheetKey);
+    if (!s) m.set(sheetKey, (s = { order: sheetOrder(row[col.source_sheet]), n: 0, matched: 0 }));
+    s.n++;
+    if (row[col.barangay_match_status] === 'matched_normalized') s.matched++;
+    const w = where.get(town);
+    if (w) {
+      let r = rdoRegions.get(rdo);
+      if (!r) rdoRegions.set(rdo, (r = new Map()));
+      r.set(w.region, (r.get(w.region) ?? 0) + 1);
+      if (!rdoProvinces.has(rdo)) rdoProvinces.set(rdo, new Set());
+      rdoProvinces.get(rdo).add(w.province);
+    }
+  });
+  let byNameRows = 0;
+  const provinceKeys = new Set(provKey.values());
+  for (const [uk, m] of unnamed) {
+    const [rdo, raw] = [uk.slice(0, uk.indexOf('|')), uk.slice(uk.indexOf('|') + 1)];
+    const [name, ...prov] = raw.split(',');
+    let cands = townsNamed(name);
+    const hint = placeKey(prov.join(' '));
+    // "X, Nueva Ecija" names its province; then the RDO's own provinces, then its regions, narrow it down.
+    if (provinceKeys.has(hint)) cands = cands.filter((c) => provKey.get(where.get(c).province) === hint);
+    if (cands.length > 1 && rdoProvinces.has(rdo)) cands = cands.filter((c) => rdoProvinces.get(rdo).has(where.get(c).province));
+    if (rdoRegions.has(rdo)) cands = cands.filter((c) => rdoRegions.get(rdo).has(where.get(c).region));
+    const n = [...m.values()].reduce((a, s) => a + s.n, 0);
+    if (cands.length !== 1) { noTown += n; continue; }
+    const town = cands[0];
+    named.set(uk, town);
+    byNameRows += n;
+    const key = `${rdo}|${town}`;
+    if (!sheets.has(key)) sheets.set(key, new Map());
+    // Matched by name on purpose, so never mistaken below for a misplaced revision.
+    for (const [sk, s] of m) {
+      const t = sheets.get(key).get(sk);
+      if (t) { t.n += s.n; t.matched += s.n; } else sheets.get(key).set(sk, { ...s, matched: s.n });
+    }
+  }
+  check('zonal: source rows', total, ZONAL.expect.rows);
+  const picked = new Map(); // key -> [sheetKey, { order, n, matched }]
+  for (const [key, m] of sheets) {
+    let best = null;
+    for (const [sk, s] of m) if (!best || cmpOrder(s.order, best[1].order) > 0 || (cmpOrder(s.order, best[1].order) === 0 && s.n > best[1].n)) best = [sk, s];
+    picked.set(key, best);
+  }
+  // The handover matched some old worksheets to a town by name alone: Makati's 1991 "Santa Cruz,
+  // Tejeros" rows landed in Manila's Santa Cruz, Iloilo City's San Rafael in Bulacan's. A revision
+  // none of whose zones name one of the town's barangays is dropped when its RDO works in another
+  // region, or when another RDO has a newer schedule for the same town (a transferred area).
+  const homeRegion = new Map([...rdoRegions].map(([rdo, r]) => [rdo, [...r].sort((a, b) => b[1] - a[1])[0][0]]));
+  const newest = new Map(); // town -> newest order across RDOs
+  for (const [key, [, s]] of picked) {
+    const town = key.slice(key.lastIndexOf('|') + 1);
+    if (!newest.has(town) || cmpOrder(s.order, newest.get(town)) > 0) newest.set(town, s.order);
+  }
+  const current = new Map();
+  const misplaced = [];
+  for (const [key, [sk, s]] of picked) {
+    const [rdo, town] = [key.slice(0, key.lastIndexOf('|')), key.slice(key.lastIndexOf('|') + 1)];
+    const region = where.get(town)?.region;
+    const away = region && homeRegion.get(rdo) && homeRegion.get(rdo) !== region;
+    const superseded = cmpOrder(s.order, newest.get(town)) < 0;
+    if (s.matched === 0 && (away || superseded)) { misplaced.push({ rdo, town, sheet: sk.split('|').at(-1), rows: s.n, why: away ? 'other region' : 'superseded' }); continue; }
+    current.set(key, sk);
+  }
+  for (const x of misplaced) console.log(`zonal: dropped ${x.rows} rows of ${x.rdo} ${x.sheet} matched to ${x.town} ${where.get(x.town)?.name ?? ''} (${x.why}, no barangay matched)`);
+
+  // Pass 2: the current revision's entries, per town, in source order.
+  const towns = new Map();
+  let kept = 0, noValue = 0, unknownTown = 0;
+  const unknownTowns = new Set();
+  await eachZonalRow(zipPath, (row, col) => {
+    const town = townOf(row, col);
+    if (!town) return;
+    const sheetKey = `${row[col.source_attachment_path]}|${row[col.source_workbook]}|${row[col.source_sheet]}`;
+    if (current.get(`${rdoKey(row[col.bir_rdo])}|${town}`) !== sheetKey) return;
+    const sheet = row[col.source_sheet].trim();
+    const value = zonalValue(JSON.parse(row[col.detail_value_cells_json] || '[]'), NEWEST_FIRST.has(`${row[col.source_workbook]}|${sheet}`));
+    if (value == null) { noValue++; return; }
+    if (!where.has(town)) { unknownTown++; unknownTowns.add(`${town} ${row[col.municipality_psgc_name].trim()}`); return; }
+    let t = towns.get(town);
+    if (!t) towns.set(town, (t = { src: [], srcIdx: new Map(), zones: [], zoneIdx: new Map(), names: new Map() }));
+    let si = t.srcIdx.get(sheetKey);
+    if (si == null) {
+      si = t.src.length;
+      t.srcIdx.set(sheetKey, si);
+      t.src.push({ rdo: row[col.bir_rdo].trim(), do: doLabel(sheet), sheet, workbook: row[col.source_workbook], url: row[col.source_attachment_url] });
+    }
+    const status = row[col.barangay_match_status];
+    const bgy = status === 'matched_normalized' && row[col.barangay_code] ? boundaryCode(row[col.barangay_code]) : '';
+    if (bgy) t.names.set(bgy, row[col.barangay_psgc_name].trim());
+    const label = row[col.barangay_or_zone_raw].trim();
+    const zk = `${si}|${bgy}|${label}`;
+    let z = t.zoneIdx.get(zk);
+    if (!z) {
+      z = { b: bgy, l: label, r: [] };
+      if (STATUS[status]) z.m = STATUS[status];
+      t.zoneIdx.set(zk, z);
+      t.zones.push(z);
+    }
+    z.r.push([row[col.street_subdivision_raw].trim(), row[col.vicinity_raw].trim(), normClass(row[col.classification_raw]), value, si, Number(row[col.source_row])]);
+    kept++;
+  });
+  check('zonal: towns', towns.size, ZONAL.expect.towns);
+  check('zonal: current entries', kept, ZONAL.expect.current);
+
+  const shapes = await boundaryBarangays([...towns.keys()]);
+  // Zones the handover left unmatched often still name one barangay ("DASMARIÑAS VILLAGE",
+  // "POST PROPER NORTHSIDE (continuation)", Manila's bare "840"): match them to the town's barangay
+  // names when exactly one fits. x: 1 marks a zone placed this way.
+  let bgyByName = 0;
+  for (const [code, t] of towns) {
+    const idx = new Map();
+    for (const [bc, name] of Object.entries(shapes[code] ?? {})) {
+      const k = placeKey(name);
+      idx.set(k, idx.has(k) && idx.get(k) !== bc ? null : bc);
+    }
+    if (!idx.size) continue;
+    for (const z of t.zones) {
+      if (z.b || (z.m !== 'u' && z.m !== 'p')) continue;
+      const bc = zoneKeys(z.l).map((k) => idx.get(k)).find(Boolean);
+      if (!bc) continue;
+      z.b = bc;
+      z.x = 1;
+      delete z.m;
+      bgyByName += z.r.length;
+    }
+  }
+  const tmp = join(OUT, 'zonal.tmp');
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(join(tmp, 'towns'), { recursive: true });
+
+  const accs = { provinces: new Map(), regions: new Map() };
+  const accOf = (map, k) => { let a = map.get(k); if (!a) map.set(k, (a = new GroupAcc())); return a; };
+  const national = new GroupAcc();
+  const townIdx = {}, averages = { province: {}, town: {}, barangay: {} };
+  const byRegion = new Map(); // region -> { town: { group: [averages] }, barangay: { ... } }
+  const pushAvg = (level, s, region) => {
+    for (const g of GROUPS) if (s[g]) (averages[level][g] ??= []).push(s[g][0]);
+    if (!region) return;
+    if (!byRegion.has(region)) byRegion.set(region, { town: {}, barangay: {} });
+    for (const g of GROUPS) if (s[g]) (byRegion.get(region)[level][g] ??= []).push(s[g][0]);
+  };
+  let bgyMatched = 0, bgyDrawn = 0, rowsOnBgy = 0, years = [Infinity, 0];
+  for (const [code, t] of towns) {
+    const w = where.get(code);
+    const townAcc = new GroupAcc();
+    const bAcc = new Map();
+    for (const z of t.zones) {
+      for (const [, , cls, v] of z.r) {
+        townAcc.add(cls, v);
+        if (z.b) accOf(bAcc, z.b).add(cls, v);
+      }
+      if (z.b) rowsOnBgy += z.r.length;
+    }
+    const b = {};
+    for (const [bc, acc] of bAcc) {
+      const s = acc.summary();
+      const drawn = bc in (shapes[code] ?? {});
+      b[bc] = { n: t.names.get(bc) ?? shapes[code]?.[bc] ?? bc, s, ...(drawn ? {} : { nb: 1 }) };
+      bgyMatched++;
+      if (drawn) bgyDrawn++;
+      pushAvg('barangay', s, w.region);
+    }
+    const s = townAcc.summary();
+    pushAvg('town', s, w.region);
+    const ys = t.src.map((x) => sheetOrder(x.sheet)[0]).filter(Boolean);
+    const y = ys.length ? Math.max(...ys) : null;
+    if (y) years = [Math.min(years[0], ...ys), Math.max(years[1], y)];
+    townIdx[code] = { s, ...(y ? { y } : {}), nb: Object.keys(b).length };
+    accOf(accs.provinces, w.province).merge(townAcc);
+    accOf(accs.regions, w.region).merge(townAcc);
+    national.merge(townAcc);
+    const doc = { code, name: w.name, province: w.province, region: w.region, src: t.src, s, b, z: t.zones };
+    writeFileSync(join(tmp, 'towns', `${code}.json`), JSON.stringify(doc));
+  }
+
+  const provinces = Object.fromEntries([...accs.provinces].map(([k, a]) => [k, a.summary()]));
+  for (const s of Object.values(provinces)) pushAvg('province', s);
+  // Each level is shaded against its own peers: a province average mixes cities and farmland, so on
+  // the barangay scale nearly every province would read as expensive.
+  const cut = (byGroup, min) => Object.fromEntries(GROUPS.map((g) => [g, scaleBreaks(byGroup[g] ?? [], min)]));
+  const breaks = Object.fromEntries(Object.entries(averages).map(([level, byGroup]) => [level, cut(byGroup)]));
+  // The same cut within each region, for towns and barangays: the map's default compares Cebu's
+  // barangays with Central Visayas, not with Makati. (NCR has 17 cities, hence the low minimum.)
+  const regional = Object.fromEntries([...byRegion].sort().map(([r, lv]) => [r, { town: cut(lv.town, 8), barangay: cut(lv.barangay, 8) }]));
+  const index = {
+    source: ZONAL.title, sourceUrl: ZONAL.page, psgc: 'Q2_2024', built: new Date().toISOString(),
+    revisions: years, groups: GROUPS, breaks, regional, national: national.summary(),
+    regions: Object.fromEntries([...accs.regions].map(([k, a]) => [k, a.summary()])),
+    provinces,
+    towns: townIdx,
+  };
+  writeFileSync(join(tmp, 'index.json'), JSON.stringify(index));
+  swapInto(tmp, join(OUT, 'zonal'));
+
+  manifest.datasets.bir_zonal = {
+    title: ZONAL.title, page: ZONAL.page, file: zipPath.split('/').pop(), sha256: sha, built: index.built,
+    output: 'zonal/index.json, zonal/towns/<city or municipality PSGC>.json', psgc: index.psgc,
+    sourceRows: total, currentEntries: kept, misattributedRowsDropped: misplaced.reduce((n, x) => n + x.rows, 0),
+    rowsMatchedToTownByName: byNameRows, entriesMatchedToBarangayByName: bgyByName, towns: towns.size, barangays: bgyMatched, barangaysWithBoundary: bgyDrawn,
+    entriesOnBarangay: rowsOnBgy, noTown, noValue, unknownTown, revisions: years,
+  };
+  console.log(`zonal: ${fmt(total)} source rows -> ${fmt(kept)} current entries in ${towns.size} towns; ${fmt(rowsOnBgy)} on ${fmt(bgyMatched)} barangays (${fmt(bgyDrawn)} with a boundary); revisions ${years.join('–')}`);
+  console.log(`zonal: ${fmt(byNameRows)} source rows matched to a town by name, ${fmt(bgyByName)} current entries to a barangay by zone label`);
+  console.log(`zonal: skipped ${fmt(noTown)} rows with no city/municipality match, ${fmt(noValue)} current rows with no value, ${fmt(unknownTown)} in towns the boundary files lack`);
+  if (unknownTowns.size) console.log(`zonal: towns not in the boundary files: ${[...unknownTowns].join('; ')}`);
+  console.log('zonal: breaks', JSON.stringify(breaks));
+  return 'updated';
+}
+
+const fmt = (n) => n.toLocaleString('en');
+
 // ---- main -----------------------------------------------------------------------------------
 
 const manifest = readManifest();
@@ -729,6 +1068,7 @@ if (!only || only === 'postal') await run('postal', buildPostalFile);
 if (only === 'facilities') await run('facilities', buildFacilitiesFile);
 if (only === 'air') await run('air', buildAirFile);
 if (!only || only === 'health') await run('health', buildHealthFile);
+if (only === 'zonal') await run('zonal', buildZonalFile);
 
 if (Object.values(results).includes('updated')) {
   manifest.generated = new Date().toISOString();

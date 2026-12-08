@@ -207,3 +207,40 @@ export function noiseEstimate(pois: Poi[]): NoiseEstimate {
   const band = score <= 1 ? 'Quiet' : score <= 3 ? 'Moderate' : score <= 5 ? 'Busy' : 'Loud';
   return { score, band, reasons: why.map(fillIn), why };
 }
+
+// ---- named roads, for the zonal value map's street view -----------------------------------------
+
+export type NamedRoad = { id: string; name: string; highway: string; geometry: GeoJSON.MultiLineString };
+
+/** z12 tiles covering a lon/lat box. */
+export function tilesInBox([[w, s], [e, n]]: [[number, number], [number, number]]): [number, number][] {
+  const k = 2 ** Z;
+  const tx = (lon: number) => Math.floor(((lon + 180) / 360) * k);
+  const ty = (lat: number) => { const r = (lat * Math.PI) / 180; return Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * k); };
+  const out: [number, number][] = [];
+  for (let x = tx(w); x <= tx(e); x++) for (let y = ty(n); y <= ty(s); y++) out.push([x, y]);
+  return out;
+}
+
+/**
+ * Every named road in the tiles covering a box (at most `maxTiles` of them, since a city tile can be
+ * several MB). Pieces of one road split across tiles or OSM ways come back as separate entries.
+ */
+export async function namedRoadsIn(box: [[number, number], [number, number]], maxTiles = 9): Promise<NamedRoad[]> {
+  const tiles = tilesInBox(box);
+  if (tiles.length > maxTiles) return [];
+  const out: NamedRoad[] = [];
+  await Promise.all(tiles.map(async ([x, y]) => {
+    const vt = await tileAt(x, y);
+    const layer = vt?.layers.roads;
+    if (!layer) return;
+    for (let i = 0; i < layer.length; i++) {
+      const f = layer.feature(i);
+      if (f.type !== 2) continue;
+      const tags = f.properties as Tags;
+      if (!tags.name || !tags.highway || tags.highway === 'bus_stop') continue;
+      out.push({ id: `${x}/${y}/${tags.id ?? f.id ?? i}`, name: String(tags.name), highway: String(tags.highway), geometry: toLngLat(f, x, y) as GeoJSON.MultiLineString });
+    }
+  }));
+  return out;
+}

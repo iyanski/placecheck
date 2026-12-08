@@ -16,6 +16,7 @@ export type Meta = { title: string; description: string; noindex?: boolean };
 /** Fixed pages. Titles here are the page's own name; useMeta adds " · PlaceCheck". */
 export const PAGE_META: Record<string, Meta> = {
   '/': { title: 'PlaceCheck · Area reports for any address in the Philippines', description: DEFAULT_DESCRIPTION },
+  '/zonal/': { title: 'Zonal values map', description: 'BIR zonal values for land across the Philippines on one map, from provinces down to barangays and streets, shaded green to red by the average value per square metre. Every figure links to its BIR schedule.' },
   '/places/': { title: 'Places directory', description: 'Every region, province, city, municipality and barangay in the Philippines, by PSGC code, with 2020 census population. Pick a barangay for its area report.' },
   '/methodology/': { title: 'Methodology', description: 'How PlaceCheck turns an address into an area report: hazard lookups, census joins, nearby places, the noise estimate, and the limits of each.' },
   '/sources/': { title: 'Data sources', description: 'Every dataset behind PlaceCheck (Project NOAH, PSA census, PSGC, OpenStreetMap, CrimeWatch), who publishes it and the level it is published at.' },
