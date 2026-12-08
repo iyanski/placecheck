@@ -177,7 +177,32 @@
         "9308 Macador Andong (Province of Lanao del Sur)",
         "4034 Laguna Technopark (Province of Laguna)"
       ]
+    },
+    "bir_zonal": {
+      "title": "BIR zonal values (Department Orders per Revenue District Office), with PSGC codes added in the zonal-values site-build handover",
+      "page": "https://www.bir.gov.ph/zonal-values",
+      "file": "zonal_values_site_build_2026-12-07.zip",
+      "sha256": "519e8d3a52bd213713620a8a32f85dc420b8df1e36049cc2ef3f44ca6403a5f0",
+      "built": "2026-12-08T09:12:14.694Z",
+      "output": "zonal/index.json, zonal/towns/<city or municipality PSGC>.json",
+      "psgc": "Q2_2024",
+      "sourceRows": 1924932,
+      "currentEntries": 735626,
+      "misattributedRowsDropped": 4191,
+      "rowsMatchedToTownByName": 41831,
+      "entriesMatchedToBarangayByName": 5249,
+      "towns": 1603,
+      "barangays": 30429,
+      "barangaysWithBoundary": 30427,
+      "entriesOnBarangay": 559175,
+      "noTown": 23950,
+      "noValue": 0,
+      "unknownTown": 0,
+      "revisions": [
+        1991,
+        2024
+      ]
     }
   },
-  "generated": "2026-12-05T14:03:16.442Z"
+  "generated": "2026-12-08T09:12:15.686Z"
 }

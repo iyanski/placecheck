@@ -11,6 +11,7 @@ import { currentLocale, LOCALE_INFO, LOCALES, t } from '../i18n';
 const PRIMARY = [
   { href: '/', label: 'Home' },
   { href: '/places/', label: 'Places' },
+  { href: '/zonal/', label: 'Zonal values' },
   { href: '/methodology/', label: 'Methodology' },
   { href: '/data/', label: 'Open data' },
 ];
