@@ -216,7 +216,7 @@ function SortTable<R>({ rows: all, cols, initial, caption, rowKey, filterLabel }
       <div className="flex max-w-md flex-col gap-1.5">
         <label htmlFor={fid} className="text-[14px] font-semibold text-ed-ink">{filterLabel}</label>
         <input id={fid} type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off"
-          className="h-11 w-full border border-ed-ink bg-ed-paper px-3 text-[15px] text-ed-ink focus:outline-2 focus:outline-ed-navy" />
+          className="h-11 w-full border border-ed-line bg-ed-paper px-3 text-[15px] text-ed-ink focus:outline-2 focus:outline-ed-navy" />
         <p role="status" className="m-0 text-[13px] text-ed-ink-3">{needle ? t('{n} of {total} shown', { n: rows.length, total: all.length }) : t('{n} in total', { n: all.length })}</p>
       </div>
     )}
@@ -226,7 +226,7 @@ function SortTable<R>({ rows: all, cols, initial, caption, rowKey, filterLabel }
     <TableWrap>
       <table className="w-full min-w-[560px] border-collapse text-[14px]">
         <caption className="visually-hidden">{caption}</caption>
-        <thead className="border-b border-ed-ink">
+        <thead className="border-b border-ed-line">
           <tr>
             {cols.map((c) => (
               <MonoTh key={c.key} right={c.right}>
@@ -285,7 +285,7 @@ function ProvinceBody({ chain }: { chain: Partial<AreaChain> }) {
               <Section id="areas" title={t('Cities and municipalities')} status="live" sources={[CENSUS_SRC, BOUNDARY_SRC, OSM_SRC, HEALTH_SRC, POSTAL_SRC]}>
                 <SortTable<Row> rows={rows} initial="name" filterLabel={t('Filter by name')} caption={t('Cities and municipalities in {place}', { place: prov.name })} rowKey={(r) => r.m.psgc}
                   cols={[
-                    { key: 'name', label: t('Name'), get: (r) => r.m.name, render: (r) => <Link href={placesUrl(region.psgc, prov.psgc, r.m.psgc)} className="text-ed-navy underline underline-offset-2 hover:text-ed-navy-2">{r.m.name}</Link> },
+                    { key: 'name', label: t('Name'), get: (r) => r.m.name, render: (r) => <Link href={placesUrl(region.psgc, prov.psgc, r.m.psgc)} className="text-ed-navy underline underline-offset-2 hover:text-ed-navy-2 dark:hover:text-ed-ink">{r.m.name}</Link> },
                     { key: 'kind', label: t('Type'), get: (r) => kindOf(r.m) },
                     { key: 'zip', label: t('ZIP'), get: (r) => r.zip || null, render: (r) => <span className="font-mono-ed tabular-nums">{r.zip || '–'}</span> },
                     { key: 'pop', label: t('Population 2020'), right: true, get: (r) => r.c?.total, render: (r) => num(r.c?.total) },
@@ -381,7 +381,7 @@ function CityBody({ chain }: { chain: AreaChain }) {
                   <SortTable<BgyRow> rows={bgys} initial="name" filterLabel={t('Filter barangays by name')} caption={t('Barangays of {place}', { place: city.name })} rowKey={(b) => b.psgc}
                     cols={[
                       { key: 'name', label: t('Barangay'), get: (b) => b.name, render: (b) => b.point
-                        ? <Link href={reportUrl({ ...b.point, label: `${b.name}, ${city.name}`, precision: 'area' })} className="text-ed-navy underline underline-offset-2 hover:text-ed-navy-2">{b.name}</Link> : b.name },
+                        ? <Link href={reportUrl({ ...b.point, label: `${b.name}, ${city.name}`, precision: 'area' })} className="text-ed-navy underline underline-offset-2 hover:text-ed-navy-2 dark:hover:text-ed-ink">{b.name}</Link> : b.name },
                       { key: 'pop', label: t('Population'), right: true, get: (b) => b.pop?.total, render: (b) => num(b.pop?.total) },
                       { key: 'rank', label: t('Rank'), right: true, get: (b) => (b.pop ? ranked.indexOf(b) + 1 : null), render: (b) => (b.pop ? ordinal(ranked.indexOf(b) + 1) : '–') },
                       { key: 'density', label: t('Per km²'), right: true, get: (b) => (b.pop && b.areaKm2 > 0.01 ? b.pop.total / b.areaKm2 : null), render: (b) => num(b.pop && b.areaKm2 > 0.01 ? b.pop.total / b.areaKm2 : null) },

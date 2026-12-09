@@ -15,7 +15,7 @@ export function DirectoryHero({ totals, children }: { totals: DirectorySummary['
     [t('Municipalities'), fmt.format(totals.municipalities)], [t('People, 2020'), totals.population != null ? millions(totals.population) : undefined],
   ];
   return (
-    <section className="border-b border-ed-ink bg-ed-navy-2 py-14 text-white max-md:py-8">
+    <section className="border-b border-ed-line bg-ed-navy-2 py-14 text-white max-md:py-8">
       <Wrap>
         <p className="m-0 mb-3 font-mono-ed text-[11px] font-medium uppercase tracking-[0.14em] text-white/70">{t('Places directory')}</p>
         <h1 className="m-0 font-serif-ed text-[clamp(32px,5vw,56px)] font-bold leading-none tracking-[-0.02em] max-md:text-[28px]">
@@ -47,14 +47,14 @@ export function PlaceFinder({ index }: { index: TownHit[] | null }) {
   return (
     <div className="relative mt-7 max-w-[560px] max-md:mt-5">
       <label htmlFor={id} className="sr-only">{t('Find a province, city or municipality')}</label>
-      <div className="flex items-center gap-2 border border-white bg-white px-3.5 text-ed-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white">
+      <div className="flex items-center gap-2 border border-white bg-ed-paper px-3.5 text-ed-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white">
         <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0 text-ed-ink-3" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="7" cy="7" r="5" /><path d="m11 11 4 4" /></svg>
         <input id={id} type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" style={{ outline: 'none' }}
           placeholder={t('Find a province, city or municipality')} aria-controls={`${id}-list`} aria-expanded={open}
           className="min-w-0 flex-1 border-0 bg-transparent py-3 text-[16px] text-ed-ink placeholder:text-ed-ink-3" />
       </div>
       {open && (
-        <ul id={`${id}-list`} role="list" className="absolute inset-x-0 top-full z-30 m-0 max-h-[360px] list-none overflow-y-auto border border-t-0 border-ed-ink bg-ed-paper p-0 text-ed-ink shadow-[0_8px_24px_rgb(12_27_51/0.18)]">
+        <ul id={`${id}-list`} role="list" className="absolute inset-x-0 top-full z-30 m-0 max-h-[360px] list-none overflow-y-auto border border-t-0 border-ed-line bg-ed-paper p-0 text-ed-ink shadow-[0_8px_24px_rgb(12_27_51/0.18)]">
           {!index && <li className="px-4 py-3 text-[14px] text-ed-ink-3">{t('Loading places…')}</li>}
           {index && hits.length === 0 && <li className="px-4 py-3 text-[14px] text-ed-ink-3">{t('No province, city or municipality matches “{q}”.', { q: q.trim() })}</li>}
           {hits.map((h) => (
@@ -78,7 +78,7 @@ function Card({ r }: { r: RegionCard }) {
     <li className="flex">
       <Link href={placesUrl(r.psgc)} className="group flex w-full flex-col border border-ed-rule bg-ed-paper p-5 text-ed-ink no-underline transition-colors hover:border-ed-navy hover:shadow-[0_2px_12px_rgb(12_27_51/0.08)] max-md:p-4">
         <span className="self-start bg-ed-navy-2 px-1.5 py-[3px] font-mono-ed text-[10px] font-medium uppercase tracking-[0.14em] text-white">{r.code}</span>
-        <h3 className="m-0 mt-3 font-serif-ed text-[20px] font-semibold leading-tight tracking-[-0.01em] text-ed-navy-ink group-hover:text-ed-navy group-hover:underline group-hover:underline-offset-2 max-md:text-[18px]">{r.short}</h3>
+        <h3 className="m-0 mt-3 font-serif-ed text-[20px] font-semibold leading-tight tracking-[-0.01em] text-ed-navy-ink group-hover:text-ed-navy dark:text-ed-ink dark:group-hover:text-ed-navy group-hover:underline group-hover:underline-offset-2 max-md:text-[18px]">{r.short}</h3>
         {r.short !== r.name.replace(/^Region [IVX]+(?:-[AB])? \((.*)\)$/, '$1') && <p className="m-0 mt-0.5 text-[13px] text-ed-ink-3">{r.name}</p>}
         <p className="m-0 mb-4 mt-3 text-[14px] leading-relaxed text-ed-ink-2">
           {shown.join(', ')}{r.includes.length > shown.length ? t(' and {n} more', { n: r.includes.length - shown.length }) : ''}
@@ -109,7 +109,7 @@ export function RegionGroups({ summary }: { summary: DirectorySummary }) {
         return (
           <section key={g.id} id={g.id} aria-labelledby={`${g.id}-h`} className="scroll-mt-20 border-t-2 border-ed-navy-2 pt-6">
             <div className="flex flex-wrap items-end gap-x-5 gap-y-1">
-              <h2 id={`${g.id}-h`} className="m-0 font-serif-ed text-[40px] font-bold leading-none tracking-[-0.02em] text-ed-navy-ink max-md:text-[30px]">{t(g.name)}</h2>
+              <h2 id={`${g.id}-h`} className="m-0 font-serif-ed text-[40px] font-bold leading-none tracking-[-0.02em] text-ed-navy-ink dark:text-ed-ink max-md:text-[30px]">{t(g.name)}</h2>
               <p className="m-0 pb-1 font-mono-ed text-[11px] font-medium uppercase tracking-[0.14em] text-ed-ink-3">
                 {t('{n} regions', { n: rs.length })}{pop ? ` · ${t('{n} people', { n: millions(pop) })}` : ''}
               </p>

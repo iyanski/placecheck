@@ -6,7 +6,7 @@ import { t } from '../i18n';
 export type Status = 'live' | 'estimate' | 'context' | 'gap';
 
 const STATUS: Record<Status, { label: string; cls: string; title: string }> = {
-  live: { label: 'Open data', cls: 'border-ed-ink text-ed-ink', title: 'From an open dataset, for this exact point or area' },
+  live: { label: 'Open data', cls: 'border-ed-line text-ed-ink', title: 'From an open dataset, for this exact point or area' },
   estimate: { label: 'Estimate', cls: 'border-warning-500 text-ed-ink', title: 'Modelled by PlaceCheck from proxy data, not measured' },
   context: { label: 'Wider area', cls: 'border-ed-rule-strong text-ed-ink-2', title: 'Only published for a larger area (city or region), not this neighbourhood' },
   gap: { label: 'Not yet available', cls: 'border-ed-rule-strong bg-ed-paper-2 text-ed-ink-3', title: 'No open source is wired in yet' },
@@ -78,7 +78,7 @@ export function Section(props: { id: string; title: string; status: Status; meta
 /** CrimeWatch-style figure: heavy top rule, mono label, big display number, small context lines. */
 export function Stat({ label, value, hint, extra }: { label: string; value: ReactNode; hint?: ReactNode; extra?: ReactNode }) {
   return (
-    <div className="min-w-0 border-t-2 border-ed-ink pt-4">
+    <div className="min-w-0 border-t-2 border-ed-line pt-4">
       <p className="m-0 font-mono-ed text-[11px] font-medium uppercase tracking-[0.14em] text-ed-ink-3">{label}</p>
       <p className="m-0 mt-2 font-serif-ed text-[32px] font-bold leading-none tracking-[-0.02em] text-ed-ink tabular-nums">{value}</p>
       {hint && <p className="m-0 mt-2 font-sans-ed text-[13px] text-ed-ink-3">{hint}</p>}
@@ -130,7 +130,7 @@ export const TableWrap = ({ children }: { children: ReactNode }) => <div classNa
 export function PageHero({ title, lede, crumbs, children, tone = 'paper', narrow = false }: { title: ReactNode; lede?: ReactNode; crumbs?: ReactNode; children?: ReactNode; tone?: 'paper' | 'navy'; narrow?: boolean }) {
   const navy = tone === 'navy';
   return (
-    <section className={`py-16 max-md:py-7 ${navy ? 'bg-ed-navy-2 text-white' : 'border-b border-ed-ink bg-ed-paper-2'}`}>
+    <section className={`py-16 max-md:py-7 ${navy ? 'bg-ed-navy-2 text-white' : 'border-b border-ed-line bg-ed-paper-2'}`}>
       <Wrap narrow={narrow}>
         {crumbs}
         <h1 className={`font-serif-ed text-[clamp(32px,5vw,56px)] font-bold leading-none tracking-[-0.02em] max-md:text-[28px] ${navy ? 'text-white' : 'text-ed-ink'}`}>{title}</h1>

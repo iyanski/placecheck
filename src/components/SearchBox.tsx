@@ -110,9 +110,9 @@ export function SearchBox({ big, tone = 'paper', value, busy, onChange, onSubmit
           onFocus={() => count && setOpen(true)}
           onBlur={() => setTimeout(close, 120)}
           placeholder={big ? t('Try: {place}', { place: 'Session Road, Baguio' }) : t('Try: {place}', { place: 'Poblacion, Davao City' })}
-          className={`w-full border ${navy ? 'border-white focus:outline-white' : 'border-ed-ink focus:outline-ed-navy'} bg-ed-paper px-4 font-sans-ed text-ed-ink placeholder:italic placeholder:text-ed-ink-3 focus:outline-2 ${h}`}
+          className={`w-full border ${navy ? 'border-white focus:outline-white' : 'border-ed-line focus:outline-ed-navy'} bg-ed-paper px-4 font-sans-ed text-ed-ink placeholder:italic placeholder:text-ed-ink-3 focus:outline-2 ${h}`}
         />
-        <div hidden={!showList} className="absolute inset-x-0 top-full z-30 border border-t-0 border-ed-ink bg-ed-paper shadow-[0_8px_24px_rgba(12,27,51,0.12)]">
+        <div hidden={!showList} className="absolute inset-x-0 top-full z-30 border border-t-0 border-ed-line bg-ed-paper shadow-[0_8px_24px_rgba(12,27,51,0.12)]">
           <ul id={listId} role="listbox" aria-label={t('Suggested places')} className="m-0 list-none p-0">
             {zips.map((z, i) => (
               <li
@@ -142,7 +142,7 @@ export function SearchBox({ big, tone = 'paper', value, busy, onChange, onSubmit
         </div>
       </div>
       <button type="submit" disabled={busy || picking}
-        className={`shrink-0 px-6 font-sans-ed font-semibold disabled:opacity-60 ${navy ? 'border border-white bg-ed-navy-ink text-white hover:bg-ed-ink' : 'bg-ed-navy text-white hover:bg-ed-navy-2'} ${h}`}>
+        className={`shrink-0 px-6 font-sans-ed font-semibold disabled:opacity-60 ${navy ? 'border border-white bg-ed-navy-ink text-white hover:bg-ed-ink dark:hover:bg-ed-paper' : 'bg-ed-navy text-white hover:bg-ed-navy-2 dark:text-ed-paper dark:hover:text-white'} ${h}`}>
         {busy || picking ? t('Searching…') : big ? t('Check this place') : t('Check')}
       </button>
     </form>

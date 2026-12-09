@@ -17,6 +17,8 @@ import {
   statsOf, streetKeys, type Entry, type Group, type Stats, type Summary, type TownDoc, type ZonalIndex, type Zone,
 } from '../lib/zonal';
 import { Loading, Note, SourceLine } from './ui';
+import { mapColor, recolor } from './mapStyle';
+import { useTheme } from '../lib/theme';
 import { t } from '../i18n';
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -288,6 +290,7 @@ export default function ZonalMap() {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
+  const theme = useTheme();
   const [index, setIndex] = useState<ZonalIndex | null>(null);
   const [places, setPlaces] = useState<Places | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -532,6 +535,11 @@ export default function ZonalMap() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, index, group, scale]);
 
+  // After the colours above, so the dark theme swaps theirs too.
+  useEffect(() => {
+    if (map.current && ready) recolor(map.current, theme);
+  }, [ready, theme, index, group, scale]);
+
   // The selected area: outline it, fly to it, and load what sits inside it.
   const selShape = useMemo(() => findShape(sel), [sel, tick]);
   useEffect(() => {
@@ -586,7 +594,7 @@ export default function ZonalMap() {
         <div className="absolute inset-0"><div ref={el} className="h-full w-full" role="img"
           aria-label={t('Map of BIR zonal values, shaded from green (lower) to red (higher) by the average value per square metre. The panel beside it lists the same figures.')} /></div>
         <div className="pointer-events-none absolute left-3 right-14 top-3 flex flex-col items-start gap-2 max-md:left-2 max-md:right-12 max-md:top-2">
-          <fieldset className="pointer-events-auto m-0 flex min-w-0 max-w-full overflow-x-auto border border-ed-ink bg-ed-paper p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <fieldset className="pointer-events-auto m-0 flex min-w-0 max-w-full overflow-x-auto border border-ed-line bg-ed-paper p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <legend className="sr-only">{t('Shade the map by')}</legend>
             {GROUPS.map((g) => (
               <label key={g} title={t(GROUP_HINT[g])} className={`relative shrink-0 cursor-pointer px-3 py-1.5 text-[13px] font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ed-navy ${group === g ? 'bg-ed-navy-ink text-white' : 'text-ed-ink hover:bg-ed-navy-tint'}`}>
@@ -667,6 +675,7 @@ function Legend({ group, level, breaks, scale, setScale, region, own }: {
   /** The region in the middle of the map, when towns or barangays are showing; own: it has its own scale. */
   region: string | null; own: boolean;
 }) {
+  const theme = useTheme();
   if (!breaks) return null;
   const ticks = breaks.map(phpShort);
   const labels = [t('Under {v}', { v: ticks[0] }), ...ticks.slice(1).map((x, i) => `${ticks[i]}–${x}`), t('{v} and over', { v: ticks[ticks.length - 1] })];
@@ -705,8 +714,8 @@ function Legend({ group, level, breaks, scale, setScale, region, own }: {
       <p className="m-0 mt-1.5 flex items-center gap-1.5 text-[11px] text-ed-ink-3">
         <span aria-hidden="true" className="font-semibold text-[#1a9850]">{t('Lower')}</span>
         <span aria-hidden="true" className="h-px flex-1 bg-ed-rule" />
-        <span aria-hidden="true" className="font-semibold text-[#c81a1c]">{t('Higher')}</span>
-        <span aria-hidden="true" className="ml-3 inline-block h-2.5 w-4 rounded-full" style={{ background: NO_DATA }} />{t('No figure')}
+        <span aria-hidden="true" className="font-semibold text-[#c81a1c] dark:text-[#ff7a6b]">{t('Higher')}</span>
+        <span aria-hidden="true" className="ml-3 inline-block h-2.5 w-4 rounded-full" style={{ background: mapColor(NO_DATA, theme) }} />{t('No figure')}
       </p>
     </figure>
   );
@@ -773,7 +782,7 @@ function Panel({ index, places, sel, setSel, group, brk, highlight, tick }: {
             <span key={i} className="inline-flex items-center gap-1.5">
               {i > 0 && <span aria-hidden="true">›</span>}
               {c.to && (sel.level !== c.to.level || (c.to.level !== 'country' && sel.level !== 'country' && sel.id !== c.to.id))
-                ? <button type="button" onClick={() => setSel(c.to!)} className="cursor-pointer border-0 bg-transparent p-0 text-ed-navy underline underline-offset-2 hover:text-ed-navy-ink">{c.label}</button>
+                ? <button type="button" onClick={() => setSel(c.to!)} className="cursor-pointer border-0 bg-transparent p-0 text-ed-navy underline underline-offset-2 hover:text-ed-navy-ink dark:hover:text-ed-ink">{c.label}</button>
                 : <span>{c.label}</span>}
             </span>
           ))}
@@ -848,7 +857,7 @@ function Panel({ index, places, sel, setSel, group, brk, highlight, tick }: {
 }
 
 const Tile = ({ label, value, swatch }: { label: string; value: string; swatch?: string }) => (
-  <div className="min-w-0 border-t-2 border-ed-ink pt-2">
+  <div className="min-w-0 border-t-2 border-ed-line pt-2">
     <dt className="font-mono-ed text-[10px] font-medium uppercase tracking-[0.12em] text-ed-ink-3">{label}</dt>
     <dd className="m-0 mt-1 flex items-center gap-2 font-serif-ed text-[20px] font-bold leading-none tabular-nums text-ed-ink">
       {swatch && <span aria-hidden="true" className="inline-block size-3 shrink-0 rounded-sm" style={{ background: swatch }} />}

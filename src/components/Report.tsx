@@ -64,7 +64,7 @@ export function Report({ place, parts }: { place: Place; parts: ReportParts }) {
           </aside>
           <div className="flex min-w-0 flex-col gap-12">
             <div className="grid gap-8 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-              <div className="h-72 border border-ed-ink sm:h-[26rem]">
+              <div className="h-72 border border-ed-line sm:h-[26rem]">
                 <ReportMap center={place} boundary={chain?.barangay?.geometry ?? chain?.municity?.geometry} pois={pois} />
               </div>
               <Glance parts={parts} />
@@ -106,7 +106,7 @@ function Hero({ place, areas }: { place: Place; areas: ReportParts['areas'] }) {
   const title = c ? (c.barangay ? barangayTitle(c.barangay.name) : c.municity?.name ?? c.region.name) : areas.state === 'loading' ? t('Finding the barangay…') : t('Outside Philippine boundaries');
   const code = c && (c.barangay ?? c.municity ?? c.region);
   return (
-    <section className="border-b border-ed-ink bg-ed-paper-2 py-16 max-md:py-7">
+    <section className="border-b border-ed-line bg-ed-paper-2 py-16 max-md:py-7">
       <Wrap>
         <nav aria-label={t('Breadcrumb')} className="mb-4 font-sans-ed text-[13px] text-ed-ink-3">
           <ol className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0">
@@ -237,7 +237,7 @@ function HazardTable({ hz }: { hz: HazardResult[] }) {
   return (
     <table className="w-full border-collapse font-sans-ed text-[15px]">
       <caption className="visually-hidden">{t('Project NOAH hazard class at this point')}</caption>
-      <thead><tr className="border-b border-ed-ink"><MonoTh>{t('Hazard')}</MonoTh><MonoTh right>{t('Class at this point')}</MonoTh></tr></thead>
+      <thead><tr className="border-b border-ed-line"><MonoTh>{t('Hazard')}</MonoTh><MonoTh right>{t('Class at this point')}</MonoTh></tr></thead>
       <tbody>
         {HAZARD_LAYERS.map((L) => {
           const r = hz.find((h) => h.key === L.key)!;
@@ -393,7 +393,7 @@ function PoiTable({ pois, caption, limit = 8 }: { pois: Poi[]; caption: string; 
   return (
     <table className="w-full border-collapse font-sans-ed text-[15px]">
       <caption className="visually-hidden">{caption}</caption>
-      <thead><tr className="border-b border-ed-ink"><MonoTh>{t('Name')}</MonoTh><MonoTh right>{t('Distance')}</MonoTh></tr></thead>
+      <thead><tr className="border-b border-ed-line"><MonoTh>{t('Name')}</MonoTh><MonoTh right>{t('Distance')}</MonoTh></tr></thead>
       <tbody>
         {pois.slice(0, limit).map((p) => (
           <tr key={p.id} className="border-b border-ed-rule">
@@ -445,7 +445,7 @@ function Amenities({ parts }: { parts: ReportParts }) {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse font-sans-ed text-[15px]">
               <caption className="visually-hidden">{t('Amenities near this point')}</caption>
-              <thead><tr className="border-b border-ed-ink"><MonoTh>{t('Type')}</MonoTh><MonoTh right>{t('Count')}</MonoTh><MonoTh right>{t('Nearest')}</MonoTh></tr></thead>
+              <thead><tr className="border-b border-ed-line"><MonoTh>{t('Type')}</MonoTh><MonoTh right>{t('Count')}</MonoTh><MonoTh right>{t('Nearest')}</MonoTh></tr></thead>
               <tbody>
                 {AMENITY_GROUPS.map(([g, label]) => {
                   const list = by(all, g);

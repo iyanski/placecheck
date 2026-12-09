@@ -77,7 +77,7 @@ export function renderPlace(v: PlaceView) {
           <h2 id="list-h" className="mb-6 font-serif-ed text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ed-ink max-md:text-[20px]">{v.listTitle}</h2>
           <TableWrap>
             <table className="w-full border-collapse text-[15px]">
-              <thead className="border-b border-ed-ink">
+              <thead className="border-b border-ed-line">
                 <tr><MonoTh>{t('Name')}</MonoTh>{zip && <MonoTh>{t('ZIP')}</MonoTh>}{pop && <MonoTh right>{t('Population (2020)')}</MonoTh>}{bgys && <MonoTh right>{t('Barangays')}</MonoTh>}</tr>
               </thead>
               <tbody>

@@ -23,6 +23,19 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#08286e" />
+    <!-- Colour theme before first paint, so the page never flashes the wrong one: the visitor's
+         choice if they made one, else the system setting. src/lib/theme.ts takes over from here. -->
+    <script>
+      (function () {
+        var pref = null;
+        try { pref = localStorage.getItem('placecheck:theme'); } catch (e) {}
+        var dark = pref === 'dark' || (pref !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        var root = document.documentElement;
+        root.dataset.theme = dark ? 'dark' : 'light';
+        root.style.colorScheme = dark ? 'dark' : 'light';
+        if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#102d6b');
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" />
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />

@@ -37,7 +37,7 @@ export function HealthTable({ h }: { h: HealthNearby }) {
     <div>
       <table className="w-full border-collapse font-sans-ed text-[15px]">
         <caption className="visually-hidden">{t('Hospitals and clinics near this point')}</caption>
-        <thead><tr className="border-b border-ed-ink"><MonoTh>{t('Name')}</MonoTh><th scope="col" className="py-2 text-left font-mono-ed text-[10px] font-medium uppercase tracking-[0.12em] text-ed-ink-2 max-md:hidden">{t('Type')}</th><MonoTh right>{t('Distance')}</MonoTh></tr></thead>
+        <thead><tr className="border-b border-ed-line"><MonoTh>{t('Name')}</MonoTh><th scope="col" className="py-2 text-left font-mono-ed text-[10px] font-medium uppercase tracking-[0.12em] text-ed-ink-2 max-md:hidden">{t('Type')}</th><MonoTh right>{t('Distance')}</MonoTh></tr></thead>
         <tbody>
           {rows.map((f) => {
             const about = [f.ownership && t(OWNER_LABEL[f.ownership]), f.speciality].filter(Boolean).join(' · ');
@@ -58,7 +58,7 @@ export function HealthTable({ h }: { h: HealthNearby }) {
       </table>
       {h.list.length > SHOW && (
         <button type="button" onClick={() => setAll(!all)} aria-expanded={all}
-          className="mt-3 cursor-pointer border border-ed-ink bg-transparent px-3 py-1.5 font-sans-ed text-[14px] font-semibold text-ed-ink hover:bg-ed-navy hover:text-white">
+          className="mt-3 cursor-pointer border border-ed-line bg-transparent px-3 py-1.5 font-sans-ed text-[14px] font-semibold text-ed-ink hover:bg-ed-navy hover:text-white dark:hover:text-ed-paper">
           {all ? t('Show fewer') : t('Show all {n}', { n: h.list.length })}
         </button>
       )}
