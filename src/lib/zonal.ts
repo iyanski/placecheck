@@ -1,6 +1,6 @@
 // BIR zonal values, as converted by `npm run data -- zonal`: averages per region, province and town in
 // one index, and every current entry of a town (by barangay, with its source) in one file per town.
-import { cachedJson } from './http';
+import { cachedJson, HttpError } from './http';
 import { DATA_BASE } from './census';
 
 export type Group = 'res' | 'com' | 'ind' | 'agr' | 'all';
@@ -49,6 +49,47 @@ export type TownDoc = {
 
 export const loadZonalIndex = () => cachedJson<ZonalIndex>(`${DATA_BASE}/zonal/index.json`);
 export const loadTown = (code: string) => cachedJson<TownDoc>(`${DATA_BASE}/zonal/towns/${code}.json`);
+
+/**
+ * A town's figures and each barangay's, without the entries (zonal/summary/<PSGC>.json): what area
+ * reports and place pages load. y: year of the newest Department Order in force; e: entries in force;
+ * u: entries the schedule doesn't tie to a single barangay (they count towards the town only).
+ */
+export type TownSummary = {
+  code: string; name: string; y?: number;
+  src: { rdo: string; do: string; url: string }[];
+  s: Summary; e: number; u: number;
+  b: Record<string, { n: string; s: Summary }>;
+};
+
+export const loadSummary = (code: string) => cachedJson<TownSummary>(`${DATA_BASE}/zonal/summary/${code}.json`);
+
+/** Zonal values for a spot: the town's, and its barangay's when the schedule names that barangay. */
+export type ZonalHere = { town: TownSummary; barangay?: { psgc: string; name: string; s: Summary } };
+
+/** undefined when BIR has no schedule for the town in the handover (about 40 towns). */
+export async function zonalFor(town: string, barangay?: string): Promise<ZonalHere | undefined> {
+  const doc = await loadSummary(town).catch((e: unknown) => {
+    if (e instanceof HttpError && e.status === 404) return undefined;
+    throw e;
+  });
+  if (!doc) return undefined;
+  const b = barangay ? doc.b[barangay] : undefined;
+  return { town: doc, ...(b && { barangay: { psgc: barangay!, name: b.n, s: b.s } }) };
+}
+
+/** The land classes worth showing for a place, in order, with all land only when nothing else is listed. */
+export const shownGroups = (s: Summary): Group[] => {
+  const g = (['res', 'com', 'ind', 'agr'] as const).filter((k) => s[k]);
+  return g.length ? g : s.all ? ['all'] : [];
+};
+
+/** A schedule this many years old or more gets a warning: BIR is meant to revise them every three years. */
+export const STALE_AFTER_YEARS = 5;
+export const isStale = (year?: number, now = new Date()) => year != null && now.getFullYear() - year >= STALE_AFTER_YEARS;
+
+/** Link to the zonal values map, opened on a town or barangay. */
+export const zonalMapUrl = (psgc: string) => `/zonal/?area=${psgc}`;
 
 export const BIR_SRC = { label: 'BIR zonal values (Department Orders per Revenue District Office), with PSGC codes', href: 'https://www.bir.gov.ph/zonal-values' };
 

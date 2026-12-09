@@ -13,6 +13,8 @@ import { AIR_LEDE, AirStats, LiveAirNow } from './AirStats';
 import { liveAirEnabled } from '../lib/waqi';
 import { HOUSING_LEDE, HousingStats } from './HousingStats';
 import { POVERTY_LEDE, PovertyStats } from './PovertyStats';
+import { ZONAL_LEDE, ZonalHereStats } from './ZonalStats';
+import { BIR_SRC, GROUP_LABEL, php, shownGroups, type ZonalHere } from '../lib/zonal';
 import { Link } from '../lib/router';
 import { placesUrl } from '../lib/urls';
 import type { AreaChain } from '../lib/boundaries';
@@ -27,7 +29,7 @@ const GoogleMapView = lazy(() => import('./GoogleMapView'));
 
 const NAV = [
   ['air', 'Air quality'], ['environment', 'Environment'], ['crime', 'Crime'], ['people', 'People'], ['transport', 'Transport'],
-  ['amenities', 'Amenities'], ['schools', 'Schools'], ['health', 'Hospitals and clinics'], ['noise', 'Noise'], ['affluence', 'Affluence'], ['housing', 'Housing'],
+  ['amenities', 'Amenities'], ['schools', 'Schools'], ['health', 'Hospitals and clinics'], ['noise', 'Noise'], ['affluence', 'Affluence'], ['housing', 'Housing'], ['zonal', 'Zonal values'],
 ] as const;
 
 /** Google map when Google supplies the search (its terms require it), MapLibre + OSM otherwise or if Google fails. */
@@ -75,6 +77,7 @@ export function Report({ place, parts }: { place: Place; parts: ReportParts }) {
             <People parts={parts} chain={chain} />
             <Affluence parts={parts} chain={chain} />
             <Housing parts={parts} chain={chain} />
+            <ZonalValues parts={parts} chain={chain} />
             <Noise parts={parts} />
             <AirQuality parts={parts} chain={chain} />
             <Environment parts={parts} />
@@ -139,10 +142,11 @@ function Glance({ parts }: { parts: ReportParts }) {
   const hz = parts.hazards.state === 'ok' ? parts.hazards.value : null;
   const pois = parts.pois.state === 'ok' ? parts.pois.value : null;
   const flood = hz?.find((h) => h.key === 'flood_100yr');
-  const worstOther = hz?.filter((h) => !h.key.startsWith('flood')).reduce<HazardResult | null>((a, h) => (!a || h.level > a.level ? h : a), null);
   const noise = pois ? noiseEstimate(pois) : null;
   const transit = pois ? nearest(pois, 'rail', 'bus', 'ferry') : undefined;
   const pend = (x: string | number | null | undefined) => (x == null ? '…' : x);
+  const crime = parts.crime.state === 'loading' ? null : glanceCrime(parts.crime.state === 'ok' ? parts.crime.value : [], parts.areas.state === 'ok' ? parts.areas.value?.region.name : undefined);
+  const zonal = parts.zonal.state === 'loading' ? null : glanceZonal(parts.zonal.state === 'ok' ? parts.zonal.value : undefined);
   return (
     <div>
       <p className="m-0 mb-4 font-mono-ed text-[11px] font-medium uppercase tracking-[0.14em] text-ed-ink-3">{t('At a glance')}</p>
@@ -150,12 +154,37 @@ function Glance({ parts }: { parts: ReportParts }) {
         <Stat label={t('Schools nearby')} value={pend(pois ? by(pois, 'school', 'college').length : null)} hint={within()} />
         <Stat label={t('Nearest transit')} value={pend(pois ? (transit ? metres(transit.distance) : t('None mapped')) : null)} hint={transit ? groupLabel(transit.group) : within()} />
         <Stat label={t('Flood, 100-yr rain')} value={pend(flood && t(HZ_WORD[flood.level]))} hint={t('Project NOAH, this point')} />
-        <Stat label={t('Other hazards')} value={pend(worstOther && t(HZ_WORD[worstOther.level]))} hint={worstOther?.level ? t(HAZARD_LAYERS.find((l) => l.key === worstOther.key)?.label ?? '') : t('landslide, debris flow, surge')} />
+        <Stat label={t('Index crime rate')} value={pend(crime?.value)} hint={crime?.hint ?? t('per 100,000 people a year')} />
         <Stat label={t('Noise')} value={pend(noise && t(noise.band))} hint={t('estimate')} />
-        <Stat label={t('Crime data')} value={t('Region')} hint={t('finest level published')} />
+        <Stat label={t('Zonal value')} value={pend(zonal?.value)} hint={zonal?.hint ?? t('BIR, per m²')} />
       </div>
     </div>
   );
+}
+
+/**
+ * The region's index crimes per 100,000 people, the finest level the PNP publishes. The hint names the
+ * region, so the figure isn't read as this barangay's.
+ */
+function glanceCrime(metrics: Metric[], region?: string): { value: string; hint: string } {
+  const m = metrics.find((x) => x.id === 'poi_index_rate');
+  if (!m) return { value: '–', hint: t('No regional figure published') };
+  const where = region ?? t('region');
+  return {
+    value: unitFmt(m.value, m.unit),
+    hint: m.national != null
+      ? t('per 100,000, all of {region}, {year}. Philippines {v}', { region: where, year: m.year, v: unitFmt(m.national, m.unit) })
+      : t('per 100,000, all of {region}, {year}', { region: where, year: m.year }),
+  };
+}
+
+/** The barangay's residential median (or its first land class), else the city's; '–' with no schedule. */
+function glanceZonal(z: ZonalHere | undefined): { value: string; hint: string } {
+  const s = z && (z.barangay?.s ?? z.town.s);
+  const g = s && (s.res ? 'res' : shownGroups(s)[0]);
+  if (!s || !g) return { value: '–', hint: t('No BIR schedule here') };
+  const what = t(GROUP_LABEL[g]).toLowerCase();
+  return { value: php(s[g]![1]), hint: z.barangay ? t('{what} per m², this barangay', { what }) : t('{what} per m², {place}', { what, place: z.town.name }) };
 }
 
 const groupLabel = (g: PoiGroup) => t(({ rail: 'rail station', bus: 'bus stop', ferry: 'ferry terminal' } as Record<string, string>)[g] ?? g);
@@ -510,6 +539,19 @@ function Housing({ parts, chain }: { parts: ReportParts; chain: AreaChain | null
     <Section id="housing" title={t('Housing')} status="context" meta={parts.housing.state === 'ok' && parts.housing.value ? t('{place}, not this barangay', { place: parts.housing.value.area.name }) : t('Wider area')} sources={[RPPI_SRC]} lede={t(HOUSING_LEDE)}>
       <Async value={parts.housing} loading={t('Loading property prices')}>
         {(h) => (h ? <HousingStats h={h} place={city} /> : <Note>{t('No property price data for this place.')}</Note>)}
+      </Async>
+    </Section>
+  );
+}
+
+function ZonalValues({ parts, chain }: { parts: ReportParts; chain: AreaChain | null }) {
+  const city = chain?.municity?.name ?? t('This place');
+  const z = parts.zonal.state === 'ok' ? parts.zonal.value : undefined;
+  const meta = z && (z.barangay ? (z.town.y ? t('BIR schedule of {y}', { y: z.town.y }) : undefined) : t('{place}, not this barangay', { place: city }));
+  return (
+    <Section id="zonal" title={t('Zonal values')} status={z?.barangay ? 'live' : 'context'} meta={meta} sources={[BIR_SRC]} lede={t(ZONAL_LEDE)}>
+      <Async value={parts.zonal} loading={t('Loading zonal values')}>
+        {(v) => (v ? <ZonalHereStats z={v} place={city} barangay={chain?.barangay?.name} /> : <Note>{t('No zonal value file for this town.')}</Note>)}
       </Async>
     </Section>
   );

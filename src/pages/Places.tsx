@@ -12,6 +12,8 @@ import { HOUSING_LEDE, HousingStats } from '../components/HousingStats';
 import { airForTown, type Air } from '../lib/air';
 import { AIR_LEDE, AirStats } from '../components/AirStats';
 import { POVERTY_LEDE, PovertyStats } from '../components/PovertyStats';
+import { ZONAL_LEDE, ZonalTownStats } from '../components/ZonalStats';
+import { BIR_SRC, zonalFor, type ZonalHere } from '../lib/zonal';
 import { pageMeta, placeMeta, useMeta } from '../lib/seo';
 import { currentLocale, t } from '../i18n';
 import { tr } from '../i18n/rich';
@@ -304,12 +306,13 @@ function ProvinceBody({ chain }: { chain: Partial<AreaChain> }) {
   );
 }
 
-type BgyRow = DirEntry & { pop?: CensusDoc['barangays'][string] };
+/** zonal: the barangay's residential median zonal value per m², when BIR's schedule lists one. */
+type BgyRow = DirEntry & { pop?: CensusDoc['barangays'][string]; zonal?: number };
 
 function CityBody({ chain }: { chain: AreaChain }) {
   const city = chain.municity!;
   const data = useLoad(async () => {
-    const [bgys, census, cw, poverty, housing, air, zips] = await Promise.all([
+    const [bgys, census, cw, poverty, housing, air, zips, zonal] = await Promise.all([
       barangays(city.psgc).catch((): DirEntry[] => []),
       barangayCensus(chain).catch((): BgyCensus | undefined => undefined),
       populationFor(chain).catch((): PopRow | undefined => undefined),
@@ -317,14 +320,16 @@ function CityBody({ chain }: { chain: AreaChain }) {
       housingFor(city.psgc).catch((): Housing | undefined => undefined),
       airForTown(city.psgc).catch((): Air | undefined => undefined),
       zipsFor(city.psgc).catch((): ZipArea[] => []),
+      zonalFor(city.psgc).catch((): ZonalHere | undefined => undefined),
     ]);
     const doc = census ? await fetchDoc(city.psgc) : undefined;
-    return { bgys: bgys.map((b): BgyRow => ({ ...b, pop: doc?.barangays[b.psgc] })), census, cw, doc, poverty, housing, air, zips };
+    const zt = zonal?.town;
+    return { bgys: bgys.map((b): BgyRow => ({ ...b, pop: doc?.barangays[b.psgc], zonal: zt?.b[b.psgc]?.s.res?.[1] })), census, cw, doc, poverty, housing, air, zips, zonal: zt };
   }, [city.psgc]);
   return (
     <>
       <Async value={data} loading={t('Loading census and barangays')}>
-        {({ bgys, census, cw, doc, poverty, housing, air, zips }) => {
+        {({ bgys, census, cw, doc, poverty, housing, air, zips, zonal }) => {
           const tot = census?.city;
           const ranked = [...bgys].filter((b) => b.pop).sort((a, b) => b.pop!.total - a.pop!.total);
           return (
@@ -357,6 +362,12 @@ function CityBody({ chain }: { chain: AreaChain }) {
                 </Section>
               )}
 
+              {zonal && (
+                <Section id="zonal" title={t('Zonal values')} status="live" meta={zonal.y ? t('BIR schedule of {y}', { y: zonal.y }) : undefined} sources={[BIR_SRC]} lede={t(ZONAL_LEDE)}>
+                  <ZonalTownStats town={zonal} />
+                </Section>
+              )}
+
               {air && (
                 <Section id="air" title={t('Air quality')} status="context" meta={t('Modelled for {place}, not measured', { place: city.name })} sources={[AIR_SRC]} lede={t(AIR_LEDE)}>
                   <AirStats air={air} here={city.name} />
@@ -377,8 +388,10 @@ function CityBody({ chain }: { chain: AreaChain }) {
                       { key: 'age', label: t('Median age'), right: true, get: (b) => b.pop?.medianAge, render: (b) => num(b.pop?.medianAge, 1) },
                       { key: 'kids', label: t('Under 15'), right: true, get: (b) => (b.pop ? b.pop.age0to14 / b.pop.total : null), render: (b) => (b.pop ? `${((b.pop.age0to14 / b.pop.total) * 100).toFixed(1)}%` : '–') },
                       { key: 'old', label: '65+', right: true, get: (b) => (b.pop ? b.pop.age65plus / b.pop.total : null), render: (b) => (b.pop ? `${((b.pop.age65plus / b.pop.total) * 100).toFixed(1)}%` : '–') },
+                      ...(zonal ? [{ key: 'zonal', label: t('Zonal ₱/m²'), right: true, get: (b: BgyRow) => b.zonal, render: (b: BgyRow) => num(b.zonal) }] : []),
                     ]} />
                 )}
+                {zonal && bgys.length > 0 && <Note>{t('Zonal ₱/m² is the median residential zonal value BIR lists for the barangay; a dash means its schedule names no residential lots there.')}</Note>}
               </Section>
             </>
           );

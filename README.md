@@ -56,7 +56,7 @@ It is a static site with no backend. Hazards, map features, boundaries and crime
 |---|---|
 | **Coverage** | Nationwide: 18 regions, 1,642 cities and municipalities, 42,041 barangays (PSGC 3Q 2026) |
 | **Point data** | Project NOAH hazards and OpenStreetMap features, read per address |
-| **Hosted data** | 2020 census by barangay, age and sex, as 1,643 small JSON files (about 9 MB); BIR zonal values for 1,603 cities and municipalities, one JSON file each plus an index (about 31 MB, 6.7 MB gzipped) |
+| **Hosted data** | 2020 census by barangay, age and sex, as 1,643 small JSON files (about 9 MB); BIR zonal values for 1,603 cities and municipalities, one JSON file each plus an index (about 31 MB, 6.7 MB gzipped), and a summary file per town without the entries (about 4.8 MB) |
 | **Principles** | Every figure sourced · show figures at the level they’re published · estimates labelled · no rankings or safety scores |
 
 ## Features
@@ -64,9 +64,9 @@ It is a static site with no backend. Hazards, map features, boundaries and crime
 | Area | What it offers |
 |---|---|
 | **Address search** | Google Places autocomplete when a key is configured, Nominatim otherwise; pasted `lat, lon` works too. The report flags street- or area-level matches. |
-| **Area report** | Environment, air quality, crime, people, transport, amenities, schools, noise, affluence and housing, each tagged *Open data*, *Wider area*, *Estimate* or *Not yet available*, with an at-a-glance summary and a map of the boundary and nearby facilities. |
+| **Area report** | Environment, air quality, crime, people, transport, amenities, schools, noise, affluence, housing and BIR zonal values (the barangay's median per m² by land class against its city's), each tagged *Open data*, *Wider area*, *Estimate* or *Not yet available*, with an at-a-glance summary and a map of the boundary and nearby facilities. |
 | **Zonal values map** | `/zonal/`: BIR zonal values per m² shaded dark green (lower) to red (higher), from provinces down to towns, barangays and, where a schedule's street names match OpenStreetMap, the streets themselves. Residential, commercial, industrial, agricultural or all land; towns and barangays compared within their region by default, or nationwide. Every entry links to the BIR file, worksheet and row it comes from. |
-| **Places directory** | Region → province or NCR district → city or municipality, with nested PSGC URLs (`/places/0700000000/0702200000/0731100000/`). City pages show census figures, regional crime and a sortable table of every barangay, each linking to its report. |
+| **Places directory** | Region → province or NCR district → city or municipality, with nested PSGC URLs (`/places/0700000000/0702200000/0731100000/`). City pages show census figures, zonal values, regional crime and a sortable table of every barangay (with its residential zonal value), each linking to its report. |
 | **Open data** | The converted census as static JSON by PSGC code, plus a city-level index. |
 | **Trust pages** | Methodology, data sources, privacy, accessibility and about, each with an on-page contents list. |
 
@@ -165,7 +165,7 @@ Without a Google key the site works fully on Nominatim and OpenStreetMap.
 | `npm run data -- postal` | ZIP codes: downloads GeoNames' Philippine postal file (`PH.zip`) into `data/raw/` and matches each ZIP to a city or municipality, by name first, then by the town its point falls in, with hand-checked fixes in `data/manual/postal-overrides.json`: `public/data/postal/zip.json`. Institutional ZIPs (camps, agencies, PO boxes) are left out and unmatched rows are listed in the manifest. Part of plain `npm run data`; `--force` downloads a fresh copy. |
 | `npm run data -- air` | Air quality: downloads each month's files from the Kaggle datasets into `data/raw/air/` (about 9 MB a month, only new or changed files), summarises the last 12 complete months per point and places each point in its city/municipality: `public/data/air/aqi.json`. Not part of the default run. Works without a Kaggle account; set `KAGGLE_API_TOKEN`, or `KAGGLE_USERNAME` and `KAGGLE_KEY`, or keep `~/.kaggle/kaggle.json`, if anonymous downloads get rate-limited. Run it monthly. |
 | `npm run data -- health` | Health facilities for the report's Hospitals and clinics section: downloads BetterGov's critical-facilities file (UP WebGIS, about 9 MB) into `data/raw/` and splits it into 0.2° cells, `public/data/health/cells/{x}_{y}.json` plus `index.json`, so a report reads only the few cells around its point. Also part of plain `npm run data`; skips the rebuild when the source hasn't changed (`--force` downloads a fresh copy). Licence still being confirmed with BetterGov.PH, so these files aren't offered as an Open data download. |
-| `npm run data -- zonal` | BIR zonal values from the zonal-values site-build handover (`zonal_values_site_build_*.zip` in `data/raw/`, or `--zonal=<path>`; BIR doesn't publish it as one file). Keeps each town's schedule in force (the newest worksheet per RDO), reads the current value from each row, ties uncoded rows and zones to a town or barangay by name only when exactly one fits, drops old worksheets the handover tied to the wrong town, and writes `public/data/zonal/index.json` (averages and the map's colour cuts, nationwide and per region) plus `public/data/zonal/towns/{psgc}.json`. Not part of the default run or the monthly refresh; rerun it when a new handover arrives (`--force` rebuilds an unchanged one). |
+| `npm run data -- zonal` | BIR zonal values from the zonal-values site-build handover (`zonal_values_site_build_*.zip` in `data/raw/`, or `--zonal=<path>`; BIR doesn't publish it as one file). Keeps each town's schedule in force (the newest worksheet per RDO), reads the current value from each row, ties uncoded rows and zones to a town or barangay by name only when exactly one fits, drops old worksheets the handover tied to the wrong town, and writes `public/data/zonal/index.json` (averages and the map's colour cuts, nationwide and per region) plus `public/data/zonal/towns/{psgc}.json` and the slim `public/data/zonal/summary/{psgc}.json` that area reports, city pages and the MCP server read. `npm run data -- zonal-summary` rewrites just the summaries from the town files, for when the handover ZIP isn't at hand. Not part of the default run or the monthly refresh; rerun it when a new handover arrives (`--force` rebuilds an unchanged one). |
 | `npm run build:vercel` | `npm run build`, then bundle the MCP server and write Vercel's Build Output API folder (`.vercel/output`) |
 | `npm run mcp:dev` | MCP server over Streamable HTTP at `http://localhost:8787/mcp` |
 | `npm run mcp:stdio` | MCP server over stdio, for desktop clients |
@@ -198,7 +198,7 @@ scripts/
   lib/zonal.mjs         BIR zonal handover: CSV stream, revision choice, name matching, colour cuts
 public/
   data/pop2020/         generated census JSON (one file per city, plus index.json)
-  data/zonal/           generated BIR zonal values (index.json, towns/{psgc}.json)
+  data/zonal/           generated BIR zonal values (index.json, towns/{psgc}.json, summary/{psgc}.json)
   logo.svg, logo-white.svg, favicon.svg
 src/
   App.tsx               routes

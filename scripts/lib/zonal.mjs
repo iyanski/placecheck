@@ -172,3 +172,21 @@ export function zoneKeys(label) {
   }
   return [...out];
 }
+
+/**
+ * The small file area reports and place pages load for a town (zonal/summary/<PSGC>.json): its figures
+ * and each barangay's, and the schedules they come from, without the entries themselves. Manila's full
+ * town file is about 500 KB; this is under 70 KB. e: entries in force; u: those on no single barangay.
+ */
+export function townSummary(doc) {
+  const years = doc.src.map((x) => sheetOrder(x.sheet)[0]).filter(Boolean);
+  const e = doc.z.reduce((n, z) => n + z.r.length, 0);
+  const u = doc.z.reduce((n, z) => n + (z.b ? 0 : z.r.length), 0);
+  return {
+    code: doc.code, name: doc.name,
+    ...(years.length ? { y: Math.max(...years) } : {}),
+    src: doc.src.map((x) => ({ rdo: x.rdo, do: x.do, url: x.url })),
+    s: doc.s, e, u,
+    b: Object.fromEntries(Object.entries(doc.b).map(([k, v]) => [k, { n: v.n, s: v.s }])),
+  };
+}
