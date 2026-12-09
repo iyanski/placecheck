@@ -7,7 +7,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { serveDataFrom } from '../data';
 import { placeByPsgc, searchPlaces, municityOf } from '../places';
-import { hazards, publicError } from '../summaries';
+import { hazards, publicError, zonal } from '../summaries';
+import { zonalFor } from '../../src/lib/zonal';
 import { googleLabel, googlePrecision, findAddress } from '../geocoder';
 import { handleMcp } from '../http';
 import { getText } from '../../src/lib/http';
@@ -44,6 +45,17 @@ describe('data folder', () => {
 });
 
 describe('response shaping', () => {
+  it('reports a barangay’s zonal values against its city, and the city’s alone when the schedule skips it', async () => {
+    const agus = zonal(await zonalFor('0731100000', '0731100001'))!;
+    expect(agus).toMatchObject({ scope: 'barangay', barangay: { name: 'Agus', perSqm: { residential: { medianPhp: 8000, entries: 19 } } } });
+    expect(agus.municity).toMatchObject({ name: 'City of Lapu-Lapu', perSqm: { residential: { medianPhp: 6500 } }, entries: 742 });
+    expect(agus.schedule).toEqual({ newestYear: 2019, inForce: [expect.objectContaining({ departmentOrder: 'DO 090-2019', rdo: expect.stringContaining('RDO No. 80') })] });
+    expect(agus.stale).toBeTruthy(); // 2019 is five or more years back
+    const city = zonal(await zonalFor('0731100000', '0731100999'), 'Nowhere')!;
+    expect(city).toMatchObject({ scope: 'city or municipality', barangayNotListed: expect.stringContaining('Nowhere') });
+    expect(city.barangay).toBeUndefined();
+    expect(await zonalFor('0000000000')).toBeUndefined(); // no schedule: no section, not an error
+  });
   it('never reports a hazard layer that failed to load as "none mapped"', () => {
     const out = hazards({ state: 'ok', value: [{ key: 'flood_100yr', level: 0, error: 'HTTP 503' }, { key: 'landslide', level: 0 }] })!;
     expect(out.atPoint[0]).toMatchObject({ level: null, class: expect.stringMatching(/^Unknown/) });
@@ -89,7 +101,10 @@ describe('HTTP endpoint', () => {
     expect((await call('lookup_zip_code', { zip: '1101' })).places[0]).toMatchObject({ name: 'Quezon City', postOfficeArea: expect.stringContaining('Diliman') });
     expect((await call('lookup_zip_code', { psgc: '0731100000' })).zipCodes).toEqual([{ zip: '6015' }, { zip: '6016', postOfficeArea: 'Mactan Airport' }]);
     expect((await call('search_places', { query: 'ZIP 2900' })).results).toEqual([expect.objectContaining({ name: 'City of Laoag', level: 'municity' })]);
-    expect((await call('get_place_profile', { psgc: '0731100000' })).zipCodes[0]).toEqual({ zip: '6015' });
+    const lapu = await call('get_place_profile', { psgc: '0731100000' });
+    expect(lapu.zipCodes[0]).toEqual({ zip: '6015' });
+    expect(lapu.zonalValues).toMatchObject({ scope: 'city or municipality', municity: { perSqm: { commercial: { medianPhp: 11000 } } } });
+    expect((await call('get_place_profile', { psgc: '0731100001' })).zonalValues).toMatchObject({ scope: 'barangay', barangay: { name: 'Agus' } });
     await c.close();
   });
   it('answers CORS preflight and plain GETs, and rejects bad JSON', async () => {

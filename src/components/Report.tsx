@@ -13,6 +13,8 @@ import { AIR_LEDE, AirStats, LiveAirNow } from './AirStats';
 import { liveAirEnabled } from '../lib/waqi';
 import { HOUSING_LEDE, HousingStats } from './HousingStats';
 import { POVERTY_LEDE, PovertyStats } from './PovertyStats';
+import { ZONAL_LEDE, ZonalHereStats } from './ZonalStats';
+import { BIR_SRC } from '../lib/zonal';
 import { Link } from '../lib/router';
 import { placesUrl } from '../lib/urls';
 import type { AreaChain } from '../lib/boundaries';
@@ -27,7 +29,7 @@ const GoogleMapView = lazy(() => import('./GoogleMapView'));
 
 const NAV = [
   ['air', 'Air quality'], ['environment', 'Environment'], ['crime', 'Crime'], ['people', 'People'], ['transport', 'Transport'],
-  ['amenities', 'Amenities'], ['schools', 'Schools'], ['health', 'Hospitals and clinics'], ['noise', 'Noise'], ['affluence', 'Affluence'], ['housing', 'Housing'],
+  ['amenities', 'Amenities'], ['schools', 'Schools'], ['health', 'Hospitals and clinics'], ['noise', 'Noise'], ['affluence', 'Affluence'], ['housing', 'Housing'], ['zonal', 'Zonal values'],
 ] as const;
 
 /** Google map when Google supplies the search (its terms require it), MapLibre + OSM otherwise or if Google fails. */
@@ -75,6 +77,7 @@ export function Report({ place, parts }: { place: Place; parts: ReportParts }) {
             <People parts={parts} chain={chain} />
             <Affluence parts={parts} chain={chain} />
             <Housing parts={parts} chain={chain} />
+            <ZonalValues parts={parts} chain={chain} />
             <Noise parts={parts} />
             <AirQuality parts={parts} chain={chain} />
             <Environment parts={parts} />
@@ -510,6 +513,19 @@ function Housing({ parts, chain }: { parts: ReportParts; chain: AreaChain | null
     <Section id="housing" title={t('Housing')} status="context" meta={parts.housing.state === 'ok' && parts.housing.value ? t('{place}, not this barangay', { place: parts.housing.value.area.name }) : t('Wider area')} sources={[RPPI_SRC]} lede={t(HOUSING_LEDE)}>
       <Async value={parts.housing} loading={t('Loading property prices')}>
         {(h) => (h ? <HousingStats h={h} place={city} /> : <Note>{t('No property price data for this place.')}</Note>)}
+      </Async>
+    </Section>
+  );
+}
+
+function ZonalValues({ parts, chain }: { parts: ReportParts; chain: AreaChain | null }) {
+  const city = chain?.municity?.name ?? t('This place');
+  const z = parts.zonal.state === 'ok' ? parts.zonal.value : undefined;
+  const meta = z && (z.barangay ? (z.town.y ? t('BIR schedule of {y}', { y: z.town.y }) : undefined) : t('{place}, not this barangay', { place: city }));
+  return (
+    <Section id="zonal" title={t('Zonal values')} status={z?.barangay ? 'live' : 'context'} meta={meta} sources={[BIR_SRC]} lede={t(ZONAL_LEDE)}>
+      <Async value={parts.zonal} loading={t('Loading zonal values')}>
+        {(v) => (v ? <ZonalHereStats z={v} place={city} barangay={chain?.barangay?.name} /> : <Note>{t('No zonal value file for this town.')}</Note>)}
       </Async>
     </Section>
   );

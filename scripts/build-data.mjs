@@ -4,7 +4,7 @@
 // own files and is deliberately not touched here.
 //
 //   npm run data              build from the source files in data/raw/ (the census downloads once if missing)
-//   npm run data -- census    one dataset: census | poverty | housing | map | places | postal | facilities | air | zonal | index
+//   npm run data -- census    one dataset: census | poverty | housing | map | places | postal | facilities | air | zonal | zonal-summary | index
 //   add --force               rebuild even when the source is unchanged
 //
 // Outputs:
@@ -19,6 +19,7 @@
 //   public/data/postal/zip.json                ZIP codes per city/municipality (GeoNames, CC BY 4.0), for place pages and ZIP search
 //   public/data/zonal/index.json               BIR zonal values averaged per region, province and town, with the map's colour breaks
 //   public/data/zonal/towns/<PSGC>.json        BIR zonal values for one town: every current entry, per barangay, with its source
+//   public/data/zonal/summary/<PSGC>.json      the same town's figures per barangay without the entries, for area reports and place pages
 //   public/data/manifest.json                  provenance: source URL, retrieval time, SHA-256, counts
 //
 // Each dataset is built into a temporary folder, checked, and only then swapped in, so a failed or
@@ -40,7 +41,7 @@ import { LEVELS, createAccumulator, kaggleSlug, mislabelled, monthsEnding, summa
 import { KINDS, PH_BBOX, Z, breaks, countFacilities, countHealth, locator, tileX, tileY } from './lib/facilities.mjs';
 import { CELL_DEG, healthCells } from './lib/health.mjs';
 import { matchZips, parseGeonames, postalDoc } from './lib/postal.mjs';
-import { GROUPS, GroupAcc, NEWEST_FIRST, cmpOrder, csvParser, doLabel, normClass, placeKey, rdoKey, scaleBreaks, sheetOrder, boundaryCode, boundaryTown, zonalValue, zoneKeys } from './lib/zonal.mjs';
+import { GROUPS, GroupAcc, NEWEST_FIRST, cmpOrder, csvParser, doLabel, normClass, placeKey, rdoKey, scaleBreaks, sheetOrder, boundaryCode, boundaryTown, townSummary, zonalValue, zoneKeys } from './lib/zonal.mjs';
 import { unzipSync } from 'fflate';
 import { createGunzip } from 'node:zlib';
 
@@ -966,6 +967,7 @@ async function buildZonalFile(manifest) {
   const tmp = join(OUT, 'zonal.tmp');
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(join(tmp, 'towns'), { recursive: true });
+  mkdirSync(join(tmp, 'summary'), { recursive: true });
 
   const accs = { provinces: new Map(), regions: new Map() };
   const accOf = (map, k) => { let a = map.get(k); if (!a) map.set(k, (a = new GroupAcc())); return a; };
@@ -1010,6 +1012,7 @@ async function buildZonalFile(manifest) {
     national.merge(townAcc);
     const doc = { code, name: w.name, province: w.province, region: w.region, src: t.src, s, b, z: t.zones };
     writeFileSync(join(tmp, 'towns', `${code}.json`), JSON.stringify(doc));
+    writeFileSync(join(tmp, 'summary', `${code}.json`), JSON.stringify(townSummary(doc)));
   }
 
   const provinces = Object.fromEntries([...accs.provinces].map(([k, a]) => [k, a.summary()]));
@@ -1033,7 +1036,7 @@ async function buildZonalFile(manifest) {
 
   manifest.datasets.bir_zonal = {
     title: ZONAL.title, page: ZONAL.page, file: zipPath.split('/').pop(), sha256: sha, built: index.built,
-    output: 'zonal/index.json, zonal/towns/<city or municipality PSGC>.json', psgc: index.psgc,
+    output: ZONAL_OUTPUT, psgc: index.psgc,
     sourceRows: total, currentEntries: kept, misattributedRowsDropped: misplaced.reduce((n, x) => n + x.rows, 0),
     rowsMatchedToTownByName: byNameRows, entriesMatchedToBarangayByName: bgyByName, towns: towns.size, barangays: bgyMatched, barangaysWithBoundary: bgyDrawn,
     entriesOnBarangay: rowsOnBgy, noTown, noValue, unknownTown, revisions: years,
@@ -1043,6 +1046,32 @@ async function buildZonalFile(manifest) {
   console.log(`zonal: skipped ${fmt(noTown)} rows with no city/municipality match, ${fmt(noValue)} current rows with no value, ${fmt(unknownTown)} in towns the boundary files lack`);
   if (unknownTowns.size) console.log(`zonal: towns not in the boundary files: ${[...unknownTowns].join('; ')}`);
   console.log('zonal: breaks', JSON.stringify(breaks));
+  return 'updated';
+}
+
+const ZONAL_OUTPUT = 'zonal/index.json, zonal/towns/<city or municipality PSGC>.json, zonal/summary/<city or municipality PSGC>.json';
+
+/**
+ * Rewrites zonal/summary/ from the town files already in public/data/zonal/towns, for when the
+ * handover ZIP isn't at hand. The full zonal build writes the same files.
+ */
+async function buildZonalSummaries(manifest) {
+  const towns = join(OUT, 'zonal/towns');
+  if (!existsSync(towns)) throw new Error('no public/data/zonal/towns: run npm run data -- zonal first');
+  const tmp = join(OUT, 'zonal/summary.tmp');
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  const files = readdirSync(towns).filter((f) => f.endsWith('.json')).sort();
+  let bytes = 0;
+  for (const f of files) {
+    const out = JSON.stringify(townSummary(JSON.parse(readFileSync(join(towns, f), 'utf8'))));
+    bytes += out.length;
+    writeFileSync(join(tmp, f), out);
+  }
+  check('zonal summary: towns', files.length, ZONAL.expect.towns);
+  swapInto(tmp, join(OUT, 'zonal/summary'));
+  if (manifest.datasets.bir_zonal) manifest.datasets.bir_zonal.output = ZONAL_OUTPUT;
+  console.log(`zonal summary: ${files.length} towns, ${fmt(Math.round(bytes / 1024))} KB`);
   return 'updated';
 }
 
@@ -1069,6 +1098,7 @@ if (only === 'facilities') await run('facilities', buildFacilitiesFile);
 if (only === 'air') await run('air', buildAirFile);
 if (!only || only === 'health') await run('health', buildHealthFile);
 if (only === 'zonal') await run('zonal', buildZonalFile);
+if (only === 'zonal-summary') await run('zonal-summary', buildZonalSummaries);
 
 if (Object.values(results).includes('updated')) {
   manifest.generated = new Date().toISOString();

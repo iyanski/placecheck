@@ -184,7 +184,7 @@
       "file": "zonal_values_site_build_2026-12-07.zip",
       "sha256": "519e8d3a52bd213713620a8a32f85dc420b8df1e36049cc2ef3f44ca6403a5f0",
       "built": "2026-12-08T09:12:14.694Z",
-      "output": "zonal/index.json, zonal/towns/<city or municipality PSGC>.json",
+      "output": "zonal/index.json, zonal/towns/<city or municipality PSGC>.json, zonal/summary/<city or municipality PSGC>.json",
       "psgc": "Q2_2024",
       "sourceRows": 1924932,
       "currentEntries": 735626,
@@ -204,5 +204,5 @@
       ]
     }
   },
-  "generated": "2026-12-08T09:12:15.686Z"
+  "generated": "2026-12-09T01:56:24.200Z"
 }

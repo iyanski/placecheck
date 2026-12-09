@@ -15,6 +15,7 @@ import { goodOrFair, PM25_GUIDE, type Air } from '../src/lib/air';
 import { AQI_BANDS, type LiveAir } from '../src/lib/waqi';
 import { AIR_SRC, BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, NOAH_SRC, OSM_SRC, POSTAL_SRC, RPPI_SRC, SAE_SRC } from '../src/lib/sources';
 import type { ZipArea } from '../src/lib/postal';
+import { BIR_SRC, GROUPS, isStale, type Group, type Summary, type ZonalHere } from '../src/lib/zonal';
 
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 const m = (n: number) => Math.round(n);
@@ -118,6 +119,28 @@ export function housing(h?: Housing) {
   return { quarter: h.quarter, bspArea: area(h.area), philippines: area(h.national), basis: h.basis, sourceUrl: h.sourceUrl, note: 'BSP publishes prices for five broad areas only, not per city.' };
 }
 
+const ZONAL_KEY: Record<Group, string> = { res: 'residential', com: 'commercial', ind: 'industrial', agr: 'agricultural', all: 'allLand' };
+
+/** Zonal values per m² by land class: median, average, range and how many schedule entries. */
+const perSqm = (s: Summary) => Object.fromEntries(GROUPS.filter((g) => s[g]).map((g) => {
+  const [average, median, min, max, entries] = s[g]!;
+  return [ZONAL_KEY[g], { medianPhp: median, averagePhp: average, minPhp: min, maxPhp: max, entries }];
+}));
+
+export function zonal(z?: ZonalHere, barangayName?: string) {
+  if (!z) return undefined;
+  const { town, barangay: b } = z;
+  return {
+    scope: b ? 'barangay' : 'city or municipality',
+    ...(b && { barangay: { name: b.name, psgc: b.psgc, perSqm: perSqm(b.s) } }),
+    ...(!b && barangayName && { barangayNotListed: `BIR’s schedule lists nothing under ${barangayName}; these are the figures for the whole city or municipality.` }),
+    municity: { name: town.name, psgc: town.code, perSqm: perSqm(town.s), entries: town.e, entriesNotOnOneBarangay: town.u },
+    schedule: { newestYear: town.y ?? null, inForce: town.src.map((x) => ({ departmentOrder: x.do || null, rdo: x.rdo, url: x.url })) },
+    ...(isStale(town.y) && { stale: `The newest schedule in force is from ${town.y}; BIR is meant to revise each town’s schedule every three years, so current land values are likely higher.` }),
+    note: 'BIR zonal values: the value per m² of land BIR sets street by street or zone by zone as the floor for taxes on sales and transfers. Not market prices, and usually below them. Figures summarise the schedule’s entries; condominium units and parking slots are excluded.',
+  };
+}
+
 export function facilities(v?: FacilityView) {
   if (!v) return undefined;
   const f = (x: Facilities) => ({
@@ -180,7 +203,7 @@ export function crime(metrics: Metric[] | undefined, region: { psgc: string; nam
   };
 }
 
-export const SOURCES = [OSM_SRC, HEALTH_SRC, CENSUS_SRC, CW_SRC, SAE_SRC, RPPI_SRC, AIR_SRC, NOAH_SRC, BOUNDARY_SRC, POSTAL_SRC].map((s) => ({ name: s.label, url: s.href }));
+export const SOURCES = [OSM_SRC, HEALTH_SRC, CENSUS_SRC, CW_SRC, SAE_SRC, RPPI_SRC, BIR_SRC, AIR_SRC, NOAH_SRC, BOUNDARY_SRC, POSTAL_SRC].map((s) => ({ name: s.label, url: s.href }));
 export const POSTAL_SOURCE = { name: POSTAL_SRC.label, url: POSTAL_SRC.href };
 
 /** A town's ZIP codes: [{ zip, postOfficeArea? }], the area only for towns with several. */

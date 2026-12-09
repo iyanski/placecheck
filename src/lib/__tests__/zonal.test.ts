@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain ESM build script without types
-import { boundaryCode, boundaryTown, csvParser, doLabel, groupsOf, normClass, placeKey, rdoKey, scaleBreaks as buildBreaks, sheetOrder, stats, zonalValue, zoneKeys } from '../../../scripts/lib/zonal.mjs';
-import { RAMP, classOf, colorOf, filled, inGroup, phpShort, rampAt, streetKey, streetKeys, type Zone } from '../zonal';
+import { boundaryCode, boundaryTown, csvParser, doLabel, groupsOf, normClass, placeKey, rdoKey, scaleBreaks as buildBreaks, sheetOrder, stats, townSummary, zonalValue, zoneKeys } from '../../../scripts/lib/zonal.mjs';
+import { RAMP, classOf, colorOf, filled, inGroup, phpShort, rampAt, shownGroups, streetKey, streetKeys, type Zone } from '../zonal';
 
 describe('zonal build helpers', () => {
   it('parses quoted CSV with embedded commas, quotes, JSON and newlines across chunks', () => {
@@ -143,5 +143,28 @@ describe('zonal client helpers', () => {
     expect(rampAt(2, 2)).toBe(RAMP[10]);
     expect(colorOf(10_000, [100, 200])).toBe(RAMP[10]);
     expect(colorOf(null, [100, 200])).not.toBe(RAMP[0]);
+  });
+
+  it('slims a town file to its figures, its schedules and how many entries sit on no barangay', () => {
+    const src = (sheet: string) => ({ rdo: 'RDO No. 1', do: doLabel(sheet), sheet, workbook: 'w.xls', url: 'https://bir/x.zip' });
+    const doc = {
+      code: '0100000000', name: 'Town', province: 'p', region: 'r',
+      src: [src('Sheet 3 (DO 12-2016)'), src('Sheet 9 (DO 047-2023)')],
+      s: { res: [100, 100, 100, 100, 2] },
+      b: { '0100000001': { n: 'Uno', s: { res: [100, 100, 100, 100, 1] }, nb: 1 } },
+      z: [{ b: '0100000001', l: 'UNO', r: [['A ST', '', 'RR', 100, 0, 5]] }, { b: '', l: 'ZONE 9', m: 'u', r: [['B ST', '', 'RR', 100, 1, 6], ['', '', 'CR', 200, 1, 7]] }],
+    };
+    expect(townSummary(doc)).toEqual({
+      code: '0100000000', name: 'Town', y: 2023, e: 3, u: 2, s: doc.s,
+      src: [{ rdo: 'RDO No. 1', do: 'DO 012-2016', url: 'https://bir/x.zip' }, { rdo: 'RDO No. 1', do: 'DO 047-2023', url: 'https://bir/x.zip' }],
+      b: { '0100000001': { n: 'Uno', s: { res: [100, 100, 100, 100, 1] } } },
+    });
+    expect(townSummary({ ...doc, src: [src('Sarangani Province')] }).y).toBeUndefined();
+  });
+
+  it('shows the land classes a place has, and all land only when it has none of them', () => {
+    expect(shownGroups({ com: [1, 1, 1, 1, 1], res: [1, 1, 1, 1, 1], all: [1, 1, 1, 1, 2] })).toEqual(['res', 'com']);
+    expect(shownGroups({ all: [1, 1, 1, 1, 1] })).toEqual(['all']);
+    expect(shownGroups({})).toEqual([]);
   });
 });
