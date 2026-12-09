@@ -14,7 +14,7 @@ import { liveAirEnabled } from '../lib/waqi';
 import { HOUSING_LEDE, HousingStats } from './HousingStats';
 import { POVERTY_LEDE, PovertyStats } from './PovertyStats';
 import { ZONAL_LEDE, ZonalHereStats } from './ZonalStats';
-import { BIR_SRC } from '../lib/zonal';
+import { BIR_SRC, GROUP_LABEL, php, shownGroups, type ZonalHere } from '../lib/zonal';
 import { Link } from '../lib/router';
 import { placesUrl } from '../lib/urls';
 import type { AreaChain } from '../lib/boundaries';
@@ -146,6 +146,7 @@ function Glance({ parts }: { parts: ReportParts }) {
   const noise = pois ? noiseEstimate(pois) : null;
   const transit = pois ? nearest(pois, 'rail', 'bus', 'ferry') : undefined;
   const pend = (x: string | number | null | undefined) => (x == null ? '…' : x);
+  const zonal = parts.zonal.state === 'loading' ? null : glanceZonal(parts.zonal.state === 'ok' ? parts.zonal.value : undefined);
   return (
     <div>
       <p className="m-0 mb-4 font-mono-ed text-[11px] font-medium uppercase tracking-[0.14em] text-ed-ink-3">{t('At a glance')}</p>
@@ -155,10 +156,19 @@ function Glance({ parts }: { parts: ReportParts }) {
         <Stat label={t('Flood, 100-yr rain')} value={pend(flood && t(HZ_WORD[flood.level]))} hint={t('Project NOAH, this point')} />
         <Stat label={t('Other hazards')} value={pend(worstOther && t(HZ_WORD[worstOther.level]))} hint={worstOther?.level ? t(HAZARD_LAYERS.find((l) => l.key === worstOther.key)?.label ?? '') : t('landslide, debris flow, surge')} />
         <Stat label={t('Noise')} value={pend(noise && t(noise.band))} hint={t('estimate')} />
-        <Stat label={t('Crime data')} value={t('Region')} hint={t('finest level published')} />
+        <Stat label={t('Zonal value')} value={pend(zonal?.value)} hint={zonal?.hint ?? t('BIR, per m²')} />
       </div>
     </div>
   );
+}
+
+/** The barangay's residential median (or its first land class), else the city's; '–' with no schedule. */
+function glanceZonal(z: ZonalHere | undefined): { value: string; hint: string } {
+  const s = z && (z.barangay?.s ?? z.town.s);
+  const g = s && (s.res ? 'res' : shownGroups(s)[0]);
+  if (!s || !g) return { value: '–', hint: t('No BIR schedule here') };
+  const what = t(GROUP_LABEL[g]).toLowerCase();
+  return { value: php(s[g]![1]), hint: z.barangay ? t('{what} per m², this barangay', { what }) : t('{what} per m², {place}', { what, place: z.town.name }) };
 }
 
 const groupLabel = (g: PoiGroup) => t(({ rail: 'rail station', bus: 'bus stop', ferry: 'ferry terminal' } as Record<string, string>)[g] ?? g);
