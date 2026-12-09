@@ -6,6 +6,7 @@ import { importGoogle, onGoogleAuthFailure } from '../lib/google';
 import type { LngLat } from '../lib/geo';
 import type { Poi } from '../lib/osm';
 import { POI_COLORS } from './mapStyle';
+import { useTheme } from '../lib/theme';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- google.maps is untyped here (no @types dependency) */
 type MapsLib = { Map: new (el: HTMLElement, opts: Record<string, unknown>) => any };
@@ -13,6 +14,7 @@ type MapsLib = { Map: new (el: HTMLElement, opts: Record<string, unknown>) => an
 export default function GoogleMapView({ center, boundary, pois, onFail }: { center: LngLat; boundary?: GeoJSON.Geometry; pois: Poi[]; onFail: (e: Error) => void }) {
   const el = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
+  const theme = useTheme();
   const fail = useRef(onFail);
   fail.current = onFail;
 
@@ -26,6 +28,7 @@ export default function GoogleMapView({ center, boundary, pois, onFail }: { cent
         center: { lat: center.lat, lng: center.lon }, zoom: 15,
         mapTypeControl: false, streetViewControl: false, fullscreenControl: true, clickableIcons: false,
         gestureHandling: 'cooperative',
+        colorScheme: theme === 'dark' ? 'DARK' : 'LIGHT', // fixed at creation, so a theme change rebuilds the map
       });
       m.data.setStyle((f: any) => {
         const kind = f.getProperty('kind');
@@ -38,7 +41,7 @@ export default function GoogleMapView({ center, boundary, pois, onFail }: { cent
       if (import.meta.env.DEV) (window as any).__pcGMap = m;
     }, (e: Error) => live && fail.current(e));
     return () => { live = false; setMap(null); };
-  }, [center.lat, center.lon]);
+  }, [center.lat, center.lon, theme]);
 
   useEffect(() => {
     if (!map) return;

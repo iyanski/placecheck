@@ -11,6 +11,8 @@ import { cachedJson } from '../lib/http';
 import { fmt } from '../lib/format';
 import { Link, navigate } from '../lib/router';
 import { placesUrl } from '../lib/urls';
+import { useTheme } from '../lib/theme';
+import { mapColor, recolor } from './mapStyle';
 import { CW, crimeByRegion, regionUrl, type CrimeLayer } from '../lib/crimewatch';
 import { regions as loadRegions } from '../lib/directory';
 import { BOUNDARY_SRC, CENSUS_SRC, CW_SRC, HEALTH_SRC, OSM_SRC, SAE_SRC } from '../lib/sources';
@@ -211,6 +213,7 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
+  const theme = useTheme();
   const [doc, setDoc] = useState<MapDoc | null>(null);
   const [provinces, setProvinces] = useState<Area[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -386,7 +389,8 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
     m.setFilter('provinces-label', selected ? ['!=', ['get', 'id'], selected.id] : null);
     m.setPaintProperty('provinces-label', 'text-color', selected ? '#5b6577' : INK);
     m.setPaintProperty('land-shadow', 'line-opacity', selected ? 0.5 : 1);
-  }, [ready, provinces, towns, metric, selected, crime]);
+    recolor(m, theme);
+  }, [ready, provinces, towns, metric, selected, crime, theme]);
 
   // Camera.
   useEffect(() => {
@@ -425,7 +429,7 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
           : t('Map of the Philippines shaded by {what}, by province. The list beside it has the same figures.', { what: t(scale.title).toLowerCase() })} /></div>
         {/* right-14 keeps the layer row clear of the zoom buttons; on a phone the row scrolls sideways. */}
         <div className="pointer-events-none absolute left-3 right-14 top-3 flex flex-col items-start gap-2 max-md:left-2 max-md:right-12 max-md:top-2">
-          <fieldset ref={tabs} onScroll={edge} className={`pointer-events-auto m-0 flex min-w-0 max-w-full overflow-x-auto overscroll-x-contain border border-ed-ink bg-ed-paper p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${more ? '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]' : ''}`}>
+          <fieldset ref={tabs} onScroll={edge} className={`pointer-events-auto m-0 flex min-w-0 max-w-full overflow-x-auto overscroll-x-contain border border-ed-line bg-ed-paper p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${more ? '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]' : ''}`}>
             <legend className="sr-only">{t('Shade the map by')}</legend>
             {([...shown, 'crime', 'density'] as Metric[]).map((k) => (
               <label key={k} className={`relative shrink-0 cursor-pointer px-3 py-1.5 text-[13px] font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ed-navy ${metric === k ? 'bg-ed-navy-ink text-white' : 'text-ed-ink hover:bg-ed-navy-tint'}`}>
@@ -445,7 +449,7 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
         <div className="border-b border-ed-rule px-5 pb-4 pt-5">
           <nav aria-label={t('Map level')} className="mb-2 font-sans-ed text-[13px] text-ed-ink-3">
             {selected ? (
-              <button type="button" onClick={() => setSelected(null)} className="cursor-pointer border-0 bg-transparent p-0 text-ed-navy underline underline-offset-2 hover:text-ed-navy-ink">← {t('All of the Philippines')}</button>
+              <button type="button" onClick={() => setSelected(null)} className="cursor-pointer border-0 bg-transparent p-0 text-ed-navy underline underline-offset-2 hover:text-ed-navy-ink dark:hover:text-ed-ink">← {t('All of the Philippines')}</button>
             ) : <span>{t('All provinces and districts')}</span>}
           </nav>
           <h2 id="explore-h" className="m-0 font-serif-ed text-[24px] font-bold leading-tight tracking-[-0.01em] text-ed-ink">{selected ? selected.name : t('Philippines')}</h2>
@@ -532,6 +536,7 @@ export default function ExploreMap({ actions }: { actions?: ReactNode }) {
 }
 
 function Legend({ metric }: { metric: Metric }) {
+  const theme = useTheme();
   const s = SCALE[metric];
   const last = s.ticks.length - 1;
   const labels = [t('Under {v}', { v: s.ticks[0] }), ...s.ticks.slice(1).map((x, i) => `${s.ticks[i]}–${x}`), t('{v} and over', { v: s.ticks[last] })];
@@ -549,7 +554,7 @@ function Legend({ metric }: { metric: Metric }) {
         ))}
       </div>
       <p className="m-0 mt-1.5 flex items-center gap-1.5 text-[11px] text-ed-ink-3">
-        <span aria-hidden="true" className="inline-block h-2.5 w-4 rounded-full" style={{ background: NO_DATA }} />{t('No figure')}
+        <span aria-hidden="true" className="inline-block h-2.5 w-4 rounded-full" style={{ background: mapColor(NO_DATA, theme) }} />{t('No figure')}
         {metric === 'crime' && <a href={CW} className="ml-auto font-medium text-ed-navy underline underline-offset-2">{t('Data: CrimeWatch')} ↗</a>}
       </p>
     </figure>
@@ -583,7 +588,7 @@ function CrimeList({ rows, here, max }: { rows: { psgc: string; name: string; v:
 }
 
 const Tile = ({ label, value }: { label: string; value: string }) => (
-  <div className="min-w-0 border-t-2 border-ed-ink pt-2">
+  <div className="min-w-0 border-t-2 border-ed-line pt-2">
     <dt className="font-mono-ed text-[10px] font-medium uppercase tracking-[0.12em] text-ed-ink-3">{label}</dt>
     <dd className="m-0 mt-1 font-serif-ed text-[20px] font-bold leading-none tabular-nums text-ed-ink">{value}</dd>
   </div>

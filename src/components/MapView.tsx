@@ -8,7 +8,8 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 maplibregl.setWorkerUrl(workerUrl);
 import type { LngLat } from '../lib/geo';
 import type { Poi } from '../lib/osm';
-import { POI_COLORS as COLORS } from './mapStyle';
+import { POI_COLORS as COLORS, recolor } from './mapStyle';
+import { useTheme } from '../lib/theme';
 
 // GUESS: OSM's public raster tiles are fine at low traffic under their usage policy; switch to
 // BetterGov's ph-osm-pmtiles (vector) or a hosted tile service before launch.
@@ -25,6 +26,7 @@ export default function MapView({ center, boundary, pois }: { center: LngLat; bo
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
+  const theme = useTheme();
 
   useEffect(() => {
     const m = new maplibregl.Map({ container: el.current!, style: STYLE, center: [center.lon, center.lat], zoom: 15, attributionControl: { compact: true } });
@@ -54,6 +56,10 @@ export default function MapView({ center, boundary, pois }: { center: LngLat; bo
       });
     }
   }, [ready, boundary, pois]);
+
+  useEffect(() => {
+    if (map.current && ready) recolor(map.current, theme);
+  }, [ready, theme]);
 
   return <div ref={el} className="h-full w-full" role="img" aria-label="Map of the searched location" />;
 }

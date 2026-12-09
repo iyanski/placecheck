@@ -68,7 +68,7 @@ function LevelBar({ levels }: { levels: number[] }) {
 }
 
 const POLLUTANT_NAME: Record<string, string> = { pm25: 'PM2.5', pm10: 'PM10', o3: 'Ozone', no2: 'NO₂', so2: 'SO₂', co: 'CO' };
-const LIVE_SWATCH = ['bg-aq-1', 'bg-aq-3', 'bg-aq-4', 'bg-hz-3', 'bg-ed-red-ink', 'bg-ed-ink'];
+const LIVE_SWATCH = ['bg-aq-1', 'bg-aq-3', 'bg-aq-4', 'bg-hz-3', 'bg-ed-red-ink', 'bg-aq-6 dark:outline dark:outline-1 dark:outline-ed-rule-strong'];
 
 /** The nearest monitoring station's current reading (WAQI), with the attribution its terms require. */
 export function LiveAirNow({ live }: { live: LiveAir }) {

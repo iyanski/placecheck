@@ -21,7 +21,7 @@ function amenityMix(f: Facilities) {
 function Tile({ label, v, pick, extra }: { label: string; v: FacilityView; pick: (f: Facilities) => number; extra?: ReactNode }) {
   const n = pick(v.here);
   return (
-    <div className="min-w-0 border-t-2 border-ed-ink pt-4">
+    <div className="min-w-0 border-t-2 border-ed-line pt-4">
       <p className="m-0 font-mono-ed text-[11px] font-medium uppercase tracking-[0.14em] text-ed-ink-3">{t(label)}</p>
       <p className="m-0 mt-2 font-serif-ed text-[32px] font-bold leading-none tracking-[-0.02em] text-ed-ink tabular-nums">{fmt.format(n)}</p>
       <p className="m-0 mt-2 font-sans-ed text-[13px] text-ed-ink-3">{tr('{rate} per 10,000 people', { rate: <strong className="font-semibold text-ed-ink-2">{rate(per10k(n, v.here.pop))}</strong> })}</p>

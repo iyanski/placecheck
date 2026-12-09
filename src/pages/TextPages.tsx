@@ -20,7 +20,7 @@ function Page({ title, lede, toc, children }: { title: string; lede: ReactNode; 
         {currentLocale() !== 'en' && <div className="mb-8"><Note>{t('The rest of this page is in English for now. Translations are welcome on GitHub.')}</Note></div>}
         <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_16rem] xl:grid-cols-[minmax(0,1fr)_18rem]">
           <nav aria-label={t('On this page')} className="font-sans-ed text-[14px] lg:order-2">
-            <div className="border-y border-ed-rule py-4 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:border-b-0 lg:border-t-2 lg:border-t-ed-ink lg:pt-4">
+            <div className="border-y border-ed-rule py-4 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:border-b-0 lg:border-t-2 lg:border-t-ed-line lg:pt-4">
               <p className="m-0 mb-2 font-mono-ed text-[11px] uppercase tracking-[0.14em] text-ed-ink-2">{t('On this page')}</p>
               <ol className="m-0 grid list-decimal grid-cols-2 gap-x-8 gap-y-1.5 pl-7 leading-snug marker:text-ed-ink-3 max-md:grid-cols-1 lg:grid-cols-1">
                 {toc.map(([id, label]) => <li key={id}><a href={`#${id}`} className="text-ed-navy underline-offset-2 hover:underline">{t(label)}</a></li>)}
@@ -38,7 +38,7 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-6">
       <h2 id={`${id}-h`} className="mb-3 font-serif-ed text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ed-ink max-md:text-[20px]">{t(title)}</h2>
-      <div className="flex flex-col gap-3 text-[17px] leading-relaxed text-ed-ink-2 [&_a]:text-ed-navy [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-ed-navy-2 [&_li]:ml-5 [&_ul]:list-disc [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-1.5 [&_strong]:font-semibold [&_strong]:text-ed-ink [&_code]:font-mono-ed [&_code]:text-[13px] [&_code]:break-all">{children}</div>
+      <div className="flex flex-col gap-3 text-[17px] leading-relaxed text-ed-ink-2 [&_a]:text-ed-navy [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-ed-navy-2 dark:[&_a:hover]:text-ed-ink [&_li]:ml-5 [&_ul]:list-disc [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-1.5 [&_strong]:font-semibold [&_strong]:text-ed-ink [&_code]:font-mono-ed [&_code]:text-[13px] [&_code]:break-all">{children}</div>
     </section>
   );
 }
@@ -66,7 +66,7 @@ function Methodology() {
       <Part id="tags" title="How close a figure gets">
         <TableWrap>
           <table className="w-full border-collapse text-[14px]">
-            <thead className="border-b border-ed-ink"><tr><MonoTh>Tag</MonoTh><MonoTh>Meaning</MonoTh></tr></thead>
+            <thead className="border-b border-ed-line"><tr><MonoTh>Tag</MonoTh><MonoTh>Meaning</MonoTh></tr></thead>
             <tbody>
               {([
                 ['live', 'From an open dataset, for this exact point or area.'],
@@ -133,7 +133,7 @@ function Sources() {
       <Part id="list" title="Figures on this site come from these sources">
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse text-[14px]">
-            <thead className="border-b border-ed-ink"><tr><MonoTh>Source</MonoTh><MonoTh>Used for</MonoTh><MonoTh>Level</MonoTh><MonoTh>Licence</MonoTh><MonoTh>Vintage</MonoTh></tr></thead>
+            <thead className="border-b border-ed-line"><tr><MonoTh>Source</MonoTh><MonoTh>Used for</MonoTh><MonoTh>Level</MonoTh><MonoTh>Licence</MonoTh><MonoTh>Vintage</MonoTh></tr></thead>
             <tbody>
               {SOURCES.map((s) => (
                 <tr key={s.name} className="border-b border-ed-rule align-top">
@@ -175,7 +175,7 @@ function OpenData() {
         <p>No key, no rate limit, served as plain files. Codes are 10-digit PSGC (3Q 2026).</p>
         <TableWrap>
           <table className="w-full min-w-[560px] border-collapse text-[13px]">
-            <thead className="border-b border-ed-ink"><tr><MonoTh>Path</MonoTh><MonoTh>Contents</MonoTh></tr></thead>
+            <thead className="border-b border-ed-line"><tr><MonoTh>Path</MonoTh><MonoTh>Contents</MonoTh></tr></thead>
             <tbody>
               <tr className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code>{base}/pop2020/index.json</code></td><td className="py-2.5">{'{ psgc: { name, total, medianAge, barangays } }'}</td></tr>
               <tr className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code>{base}/pop2020/{'{municityPsgc}'}.json</code></td><td className="py-2.5">City totals and every barangay: total, male, female, ages 0–14, 15–64, 65+, median age. Example: <a href={`${DATA_BASE}/pop2020/0731100000.json`}>Lapu-Lapu</a>.</td></tr>
@@ -245,7 +245,7 @@ function Assistants() {
       <Part id="tools" title="What it can look up">
         <TableWrap>
           <table className="w-full min-w-[520px] border-collapse text-[14px]">
-            <thead className="border-b border-ed-ink"><tr><MonoTh>Tool</MonoTh><MonoTh>What it returns</MonoTh></tr></thead>
+            <thead className="border-b border-ed-line"><tr><MonoTh>Tool</MonoTh><MonoTh>What it returns</MonoTh></tr></thead>
             <tbody>
               {TOOLS.map(([name, what]) => (
                 <tr key={name} className="border-b border-ed-rule align-top"><td className="py-2.5 pr-4"><code className="!break-normal whitespace-nowrap">{name}</code></td><td className="py-2.5">{what}</td></tr>

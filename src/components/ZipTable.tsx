@@ -31,7 +31,7 @@ export function ZipSection({ place, zips }: { place: string; zips: ZipArea[] }) 
       <TableWrap>
         <table className="w-full max-w-3xl border-collapse text-[14px]">
           <caption className="visually-hidden">{t('ZIP codes of {place}', { place })}</caption>
-          <thead className="border-b border-ed-ink"><tr><MonoTh>{t('ZIP code')}</MonoTh><MonoTh>{t('Post office area')}</MonoTh></tr></thead>
+          <thead className="border-b border-ed-line"><tr><MonoTh>{t('ZIP code')}</MonoTh><MonoTh>{t('Post office area')}</MonoTh></tr></thead>
           <tbody>
             {zips.map((z) => (
               <tr key={z.zip} className="border-b border-ed-rule">

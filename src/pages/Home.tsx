@@ -89,7 +89,7 @@ function SearchRoute({ q }: { q: string }) {
         {state.error && <Note tone="warn"><span role="alert">{state.error}</span></Note>}
         {!state.error && !state.results && !state.zips && <Loading>{t('Searching…')}</Loading>}
         {state.zips && (
-          <ul className="m-0 max-w-3xl list-none border-t border-ed-ink p-0">
+          <ul className="m-0 max-w-3xl list-none border-t border-ed-line p-0">
             {state.zips.map((z) => (
               <li key={z.psgc} className="border-b border-ed-rule">
                 <Link href={placesUrl(z.region.psgc, z.province.psgc, z.psgc)} className="block py-3 no-underline hover:bg-ed-navy-tint">
@@ -101,7 +101,7 @@ function SearchRoute({ q }: { q: string }) {
           </ul>
         )}
         {state.results && (
-          <ul className="m-0 max-w-3xl list-none border-t border-ed-ink p-0">
+          <ul className="m-0 max-w-3xl list-none border-t border-ed-line p-0">
             {state.results.map((r) => (
               <li key={`${r.lat},${r.lon}`} className="border-b border-ed-rule">
                 <Link href={reportUrl(r)} className="block py-3 no-underline hover:bg-ed-navy-tint">
@@ -152,7 +152,7 @@ function Home() {
   return (
     <>
       <h1 className="sr-only">{t('PlaceCheck: what’s it like to live here?')}</h1>
-      <section aria-label={t('Map of the Philippines')} className="relative h-[min(820px,calc(100svh-220px))] min-h-[560px] border-b border-ed-ink max-md:h-auto max-md:min-h-0">
+      <section aria-label={t('Map of the Philippines')} className="relative h-[min(820px,calc(100svh-220px))] min-h-[560px] border-b border-ed-line max-md:h-auto max-md:min-h-0">
         <Suspense fallback={<div className="h-full animate-pulse bg-ed-paper-2 max-md:h-[62svh]" />}>
           <ExploreMap actions={(
             <button type="button" onClick={() => setIntro(true)}
@@ -192,7 +192,7 @@ function Home() {
           <p className="mt-3 max-w-measure text-[17px] leading-relaxed text-ed-ink-2">{t('Each section carries a tag saying how close the figure gets to your address.')}</p>
           <div className="mt-6 grid grid-cols-3 gap-x-8 gap-y-8 max-lg:grid-cols-2 max-sm:grid-cols-1">
             {COVERS.map((c) => (
-              <div key={c.topic} className="border-t-2 border-ed-ink pt-4">
+              <div key={c.topic} className="border-t-2 border-ed-line pt-4">
                 <div className="flex flex-wrap items-center gap-3">
                   <h3 className="m-0 font-serif-ed text-[18px] font-semibold text-ed-ink">{t(c.topic)}</h3>
                   <StatusChip status={c.status} />
@@ -253,7 +253,7 @@ function IntroDialog({ open, onClose, children }: { open: boolean; onClose: () =
     <dialog ref={ref} aria-labelledby="intro-h" open={typeof document === 'undefined' ? open : undefined}
       onClose={onClose}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className="m-auto w-[min(920px,calc(100%-32px))] max-w-none border-0 bg-ed-navy-2 p-0 text-white backdrop:bg-ed-ink/55 max-md:mb-0 max-md:max-h-[80svh] max-md:w-full max-md:overflow-y-auto">
+      className="m-auto w-[min(920px,calc(100%-32px))] max-w-none border-0 bg-ed-navy-2 p-0 text-white backdrop:bg-ed-ink/55 dark:backdrop:bg-black/70 max-md:mb-0 max-md:max-h-[80svh] max-md:w-full max-md:overflow-y-auto">
       <div className="relative px-12 py-12 max-md:px-[18px] max-md:pb-[max(20px,env(safe-area-inset-bottom))] max-md:pt-5">
         <button type="button" onClick={onClose} aria-label={t('Close and explore the map')}
           className="absolute right-4 top-4 grid size-10 cursor-pointer place-items-center border border-white/40 bg-transparent text-white hover:bg-white/10 max-md:right-2.5 max-md:top-2.5 max-md:size-9">

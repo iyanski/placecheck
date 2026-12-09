@@ -22,7 +22,7 @@ export function PovertyStats({ p, place }: { p: Poverty; place: string }) {
       <TableWrap>
         <table className="w-full max-w-xl border-collapse text-[15px]">
           <caption className="visually-hidden">{t('Poverty incidence in {place} by year', { place })}</caption>
-          <thead className="border-b border-ed-ink"><tr><MonoTh>{t('Year')}</MonoTh><MonoTh right>{t('Incidence')}</MonoTh><MonoTh right>{t('90% range')}</MonoTh><MonoTh right>CV</MonoTh></tr></thead>
+          <thead className="border-b border-ed-line"><tr><MonoTh>{t('Year')}</MonoTh><MonoTh right>{t('Incidence')}</MonoTh><MonoTh right>{t('90% range')}</MonoTh><MonoTh right>CV</MonoTh></tr></thead>
           <tbody>
             {[...p.series].reverse().map(({ year, est: [v, c, l, h] }) => (
               <tr key={year} className="border-b border-ed-rule">

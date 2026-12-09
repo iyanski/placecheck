@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Dark theme: <html data-theme="dark">, set before first paint by index.html (src/lib/theme.ts). */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 /* BETTERGOV.PH design system tokens (bettergov.ph/design/styles): ink on paper, ruled lines, one
    working blue (ed-navy, the only interactive colour), red held for urgency. Square corners. */
 @theme {
@@ -15,6 +18,7 @@
   --color-ed-ink-4: #8a95aa; /* decorative and disabled only: fails AA, never text */
   --color-ed-rule: #dbe3ef;
   --color-ed-rule-strong: #9fb2cc;
+  --color-ed-line: #0c1b33; /* heavy rules, tags and input edges: ink in light */
   --color-ed-paper: #fff;
   --color-ed-paper-2: #f4f7fc;
   --color-ed-paper-3: #e6ecf5;
@@ -41,6 +45,33 @@
   --color-aq-3: #ffd166;
   --color-aq-4: #ff9a4d;
   --color-aq-5: #c8102e;
+  --color-aq-6: #0c1b33; /* the live index's top band, "hazardous" */
+}
+
+/* Dark theme: the same roles on a deep navy page. Text tokens get lighter, so each still passes AA
+   on paper, paper-2 and navy-tint. navy-2 and navy-ink stay dark enough to carry white text (bands,
+   chips, the footer); where they are used as text, components add a dark: override. ed-navy (links,
+   focus) becomes a light blue, so a button filled with it takes paper-coloured text. */
+[data-theme='dark'] {
+  --color-ed-ink: #e8edf5;
+  --color-ed-ink-2: #c5cfdd;
+  --color-ed-ink-3: #a9b4c6;
+  --color-ed-ink-4: #5e6b82;
+  --color-ed-rule: #24324b;
+  --color-ed-rule-strong: #4a6085;
+  --color-ed-line: #5a6f92; /* muted, but still 3:1 for input and tag edges */
+  --color-ed-paper: #0d1626;
+  --color-ed-paper-2: #121e33;
+  --color-ed-paper-3: #1b2a45;
+  --color-ed-navy: #84adff;
+  --color-ed-navy-2: #1846a8;
+  --color-ed-navy-ink: #102d6b;
+  --color-ed-navy-tint: #17284b;
+  --color-ed-red: #ff6b7d;
+  --color-success-700: #4cc38a;
+  --color-error-600: #ff7a7a;
+  --color-hz-0: #24324b;
+  --color-aq-6: #000;
 }
 
 html { font-family: var(--font-sans-ed); -webkit-font-smoothing: antialiased; }
@@ -53,7 +84,7 @@ h1, h2, h3 { text-wrap: balance; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Home map tooltip */
-.pc-tip .maplibregl-popup-content { border-radius: 2px; border: 1px solid var(--color-ed-rule-strong); padding: 10px 12px; font: 13px/1.45 var(--font-sans-ed); color: var(--color-ed-ink); box-shadow: 0 6px 20px rgb(12 27 51 / 0.14); }
+.pc-tip .maplibregl-popup-content { background: var(--color-ed-paper); border-radius: 2px; border: 1px solid var(--color-ed-rule-strong); padding: 10px 12px; font: 13px/1.45 var(--font-sans-ed); color: var(--color-ed-ink); box-shadow: 0 6px 20px rgb(12 27 51 / 0.14); }
 .pc-tip .maplibregl-popup-tip { display: none; }
 .pc-tip-name { font-family: var(--font-serif-ed); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 4px; }
 .pc-tip-row { display: flex; align-items: center; gap: 8px; }
@@ -62,3 +93,12 @@ h1, h2, h3 { text-wrap: balance; }
 .pc-tip-none { color: var(--color-ed-ink-3); }
 .pc-tip-hint { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--color-ed-rule); color: var(--color-ed-ink-3); font-size: 12px; }
 .maplibregl-ctrl-group { border-radius: 2px !important; box-shadow: 0 1px 4px rgb(12 27 51 / 0.12) !important; }
+
+/* MapLibre's own controls in the dark theme */
+[data-theme='dark'] .maplibregl-ctrl-group { background: var(--color-ed-paper-3); }
+[data-theme='dark'] .maplibregl-ctrl-group button + button { border-top-color: var(--color-ed-rule-strong); }
+[data-theme='dark'] .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
+[data-theme='dark'] .maplibregl-ctrl.maplibregl-ctrl-attrib, [data-theme='dark'] .maplibregl-ctrl.maplibregl-ctrl-scale { background: rgb(13 22 38 / 0.8); color: var(--color-ed-ink-2); }
+[data-theme='dark'] .maplibregl-ctrl-attrib a { color: var(--color-ed-ink-2); }
+[data-theme='dark'] .maplibregl-ctrl-attrib-button { filter: invert(1); }
+[data-theme='dark'] .maplibregl-ctrl-scale { border-color: var(--color-ed-ink-2); }

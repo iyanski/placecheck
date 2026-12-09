@@ -7,6 +7,7 @@ import { Wrap } from './ui';
 import { ConsentBar } from './ConsentBar';
 import { openConsent } from '../lib/consent';
 import { currentLocale, LOCALE_INFO, LOCALES, t } from '../i18n';
+import { setThemePref, THEME_PREFS, useThemePref, type ThemePref } from '../lib/theme';
 
 const PRIMARY = [
   { href: '/', label: 'Home' },
@@ -53,6 +54,29 @@ export function LanguageSwitch({ className = '' }: { className?: string }) {
   );
 }
 
+const THEME_LABEL: Record<ThemePref, string> = { system: 'Match system', light: 'Light', dark: 'Dark' };
+const THEME_ICON: Record<ThemePref, ReactNode> = {
+  system: <><rect x="2" y="3" width="12" height="8.5" /><path d="M5.5 14h5M8 11.5V14" /></>,
+  light: <><circle cx="8" cy="8" r="3" /><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.4 1.4M11.55 11.55l1.4 1.4M3.05 12.95l1.4-1.4M11.55 4.45l1.4-1.4" /></>,
+  dark: <path d="M13.5 9.8A5.8 5.8 0 0 1 6.2 2.5a5.8 5.8 0 1 0 7.3 7.3Z" />,
+};
+
+/** Colour theme: match the system (the default), light or dark. */
+export function ThemeSwitch({ className = '' }: { className?: string }) {
+  const pref = useThemePref();
+  return (
+    <div role="group" aria-label={t('Colour theme')} className={`flex items-center gap-0.5 ${className}`}>
+      {THEME_PREFS.map((p) => (
+        <button key={p} type="button" onClick={() => setThemePref(p)} aria-pressed={p === pref} title={t(THEME_LABEL[p])}
+          className={`grid size-6 cursor-pointer place-items-center border-0 p-0 ${p === pref ? 'bg-white text-ed-navy-2' : 'bg-transparent text-white hover:bg-white/15'}`}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5">{THEME_ICON[p]}</svg>
+          <span className="sr-only">{t(THEME_LABEL[p])}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Shell({ path, search, children }: { path: string; search: ReactNode; children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   useEffect(() => {
@@ -76,7 +100,10 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
               <span className="sm:hidden">{t('Independent project, not a government website.')}</span>
               <Link href="/about/" className="ml-1 inline-block whitespace-nowrap bg-ed-navy-ink px-2 py-0.5 font-semibold text-white no-underline hover:underline">{t('How we work')}</Link>
             </p>
-            <LanguageSwitch className="shrink-0" />
+            <div className="flex shrink-0 items-center gap-3 max-sm:flex-col max-sm:items-end max-sm:gap-1.5">
+              <LanguageSwitch />
+              <ThemeSwitch />
+            </div>
           </Wrap>
         </div>
         <Wrap>
@@ -93,7 +120,8 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
           </div>
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-8 py-6 max-lg:grid-cols-[auto_auto] max-lg:justify-between max-md:gap-3 max-md:py-3">
             <Link href="/" className="inline-flex items-center no-underline">
-              <img src="/logo.svg" width="272" height="60" alt={t('PlaceCheck home')} className="block h-11 w-auto max-md:h-9" />
+              <img src="/logo.svg" width="272" height="60" alt={t('PlaceCheck home')} className="block h-11 w-auto max-md:h-9 dark:hidden" />
+              <img src="/logo-white.svg" width="272" height="60" alt={t('PlaceCheck home')} className="hidden h-11 w-auto max-md:h-9 dark:block" />
             </Link>
             <div className="max-w-[300px] border-l border-ed-rule pl-6 font-mono-ed text-[10px] uppercase leading-tight tracking-[0.16em] text-ed-ink-3 max-xl:hidden">
               {t('Area reports for any address in the Philippines, from open data')}
@@ -101,7 +129,7 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
             <div className="flex items-center gap-3.5 max-md:gap-2">
               <div className="w-[380px] max-lg:hidden">{search}</div>
               <button type="button" aria-expanded={menu} aria-controls="mobile-nav" onClick={() => setMenu((m) => !m)}
-                className="hidden h-11 items-center border border-ed-ink px-4 text-[14px] font-semibold text-ed-ink hover:bg-ed-navy-tint max-lg:inline-flex">
+                className="hidden h-11 items-center border border-ed-line px-4 text-[14px] font-semibold text-ed-ink hover:bg-ed-navy-tint max-lg:inline-flex">
                 {menu ? t('Close') : t('Menu')}
               </button>
             </div>
