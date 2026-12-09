@@ -31,8 +31,6 @@ export const fil: Record<string, string> = {
   "None mapped": "Walang naka-mapa",
   "Flood, 100-yr rain": "Baha, ulan na 100 taon",
   "Project NOAH, this point": "Project NOAH, sa puntong ito",
-  "Other hazards": "Iba pang panganib",
-  "landslide, debris flow, surge": "pagguho ng lupa, debris flow, daluyong",
   "Noise": "Ingay",
   "estimate": "tantiya",
   "Region": "Rehiyon",
@@ -663,4 +661,8 @@ export const fil: Record<string, string> = {
   "No BIR schedule here": "Walang iskedyul ng BIR dito",
   "{what} per m², this barangay": "{what} kada m², ang barangay na ito",
   "{what} per m², {place}": "{what} kada m², {place}",
+  "Index crime rate": "Antas ng index crime",
+  "No regional figure published": "Walang nailathalang bilang para sa rehiyon",
+  "per 100,000, all of {region}, {year}. Philippines {v}": "kada 100,000, buong {region}, {year}. Pilipinas {v}",
+  "per 100,000, all of {region}, {year}": "kada 100,000, buong {region}, {year}",
 };

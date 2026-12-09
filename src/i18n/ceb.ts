@@ -31,8 +31,6 @@ export const ceb: Record<string, string> = {
   "None mapped": "Walay na-mapa",
   "Flood, 100-yr rain": "Baha, ulan nga 100 ka tuig",
   "Project NOAH, this point": "Project NOAH, niining puntoha",
-  "Other hazards": "Ubang kapeligrohan",
-  "landslide, debris flow, surge": "pagdahili sa yuta, debris flow, daluyong",
   "Noise": "Kasaba",
   "estimate": "banabana",
   "Region": "Rehiyon",
@@ -663,4 +661,8 @@ export const ceb: Record<string, string> = {
   "No BIR schedule here": "Walay iskedyul sa BIR dinhi",
   "{what} per m², this barangay": "{what} kada m², kini nga barangay",
   "{what} per m², {place}": "{what} kada m², {place}",
+  "Index crime rate": "Rate sa index crime",
+  "No regional figure published": "Walay gipatik nga numero para sa rehiyon",
+  "per 100,000, all of {region}, {year}. Philippines {v}": "kada 100,000, tibuok {region}, {year}. Pilipinas {v}",
+  "per 100,000, all of {region}, {year}": "kada 100,000, tibuok {region}, {year}",
 };

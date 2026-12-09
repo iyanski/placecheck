@@ -142,10 +142,10 @@ function Glance({ parts }: { parts: ReportParts }) {
   const hz = parts.hazards.state === 'ok' ? parts.hazards.value : null;
   const pois = parts.pois.state === 'ok' ? parts.pois.value : null;
   const flood = hz?.find((h) => h.key === 'flood_100yr');
-  const worstOther = hz?.filter((h) => !h.key.startsWith('flood')).reduce<HazardResult | null>((a, h) => (!a || h.level > a.level ? h : a), null);
   const noise = pois ? noiseEstimate(pois) : null;
   const transit = pois ? nearest(pois, 'rail', 'bus', 'ferry') : undefined;
   const pend = (x: string | number | null | undefined) => (x == null ? '…' : x);
+  const crime = parts.crime.state === 'loading' ? null : glanceCrime(parts.crime.state === 'ok' ? parts.crime.value : [], parts.areas.state === 'ok' ? parts.areas.value?.region.name : undefined);
   const zonal = parts.zonal.state === 'loading' ? null : glanceZonal(parts.zonal.state === 'ok' ? parts.zonal.value : undefined);
   return (
     <div>
@@ -154,12 +154,28 @@ function Glance({ parts }: { parts: ReportParts }) {
         <Stat label={t('Schools nearby')} value={pend(pois ? by(pois, 'school', 'college').length : null)} hint={within()} />
         <Stat label={t('Nearest transit')} value={pend(pois ? (transit ? metres(transit.distance) : t('None mapped')) : null)} hint={transit ? groupLabel(transit.group) : within()} />
         <Stat label={t('Flood, 100-yr rain')} value={pend(flood && t(HZ_WORD[flood.level]))} hint={t('Project NOAH, this point')} />
-        <Stat label={t('Other hazards')} value={pend(worstOther && t(HZ_WORD[worstOther.level]))} hint={worstOther?.level ? t(HAZARD_LAYERS.find((l) => l.key === worstOther.key)?.label ?? '') : t('landslide, debris flow, surge')} />
+        <Stat label={t('Index crime rate')} value={pend(crime?.value)} hint={crime?.hint ?? t('per 100,000 people a year')} />
         <Stat label={t('Noise')} value={pend(noise && t(noise.band))} hint={t('estimate')} />
         <Stat label={t('Zonal value')} value={pend(zonal?.value)} hint={zonal?.hint ?? t('BIR, per m²')} />
       </div>
     </div>
   );
+}
+
+/**
+ * The region's index crimes per 100,000 people, the finest level the PNP publishes. The hint names the
+ * region, so the figure isn't read as this barangay's.
+ */
+function glanceCrime(metrics: Metric[], region?: string): { value: string; hint: string } {
+  const m = metrics.find((x) => x.id === 'poi_index_rate');
+  if (!m) return { value: '–', hint: t('No regional figure published') };
+  const where = region ?? t('region');
+  return {
+    value: unitFmt(m.value, m.unit),
+    hint: m.national != null
+      ? t('per 100,000, all of {region}, {year}. Philippines {v}', { region: where, year: m.year, v: unitFmt(m.national, m.unit) })
+      : t('per 100,000, all of {region}, {year}', { region: where, year: m.year }),
+  };
 }
 
 /** The barangay's residential median (or its first land class), else the city's; '–' with no schedule. */
