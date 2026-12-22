@@ -1,0 +1,18 @@
+{
+  "note": "Hand-checked fixes for YAKAP clinic rows that the name matching in scripts/lib/yakap.mjs can't place: abbreviated, former and misspelt town names, and towns PhilHealth files under another province. Keys are the PDF's province heading and MUNICIPALITY cell, exactly as printed, joined by |; psgc is the city or municipality.",
+  "towns": {
+    "CAVITE|GEN. M. ALVAREZ": { "psgc": "0402123000", "why": "General Mariano Alvarez" },
+    "CAVITE|GEN. E. AGUINALDO (BAILEN)": { "psgc": "0402107000", "why": "General Emilio Aguinaldo, formerly Bailen" },
+    "PALAWAN|RIZAL (MARCOS)": { "psgc": "1705323000", "why": "Dr. Jose P. Rizal, formerly Marcos" },
+    "NEGROS OCCIDENTAL|E. B. MAGALONA": { "psgc": "1804508000", "why": "Enrique B. Magalona" },
+    "BOHOL|PRES. C.P. GARCIA (PITOGO)": { "psgc": "0701235000", "why": "President Carlos P. Garcia, formerly Pitogo" },
+    "WESTERN SAMAR|WRIGHT": { "psgc": "0806022000", "why": "Paranas, formerly Wright; the clinic is RHU - Paranas" },
+    "DAVAO DEL NORTE|SAMAL": { "psgc": "1102317000", "why": "Island Garden City of Samal" },
+    "BASILAN|ISABELA": { "psgc": "0990101000", "why": "City of Isabela, Basilan, which PSGC files under Region IX" },
+    "LANAO DEL SUR|BACOLOD GRANDE": { "psgc": "1903601000", "why": "Bacolod-Kalawi, formerly Bacolod Grande; the clinic is Bacolod Kalawi RHU" },
+    "LANAO DEL SUR|MOLUNDO": { "psgc": "1903619000", "why": "Mulondo, misspelt; the clinic is Mulondo Rural Health Unit" },
+    "LANAO DEL SUR|SULTAN GUMANDER": { "psgc": "1903635000", "why": "Picong, renamed Sultan Gumander; the clinic is Picong RHU" },
+    "SULU|MARUNGGAS": { "psgc": "0906606000", "why": "Hadji Panglima Tahil, formerly Marunggas" },
+    "ZAMBOANGA DEL SUR|DINAS/GUIPOS": { "psgc": "0907306000", "why": "Dinas: both clinics give barangay Don Jose, which is in Dinas" }
+  }
+}
