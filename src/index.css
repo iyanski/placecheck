@@ -102,3 +102,6 @@ h1, h2, h3 { text-wrap: balance; }
 [data-theme='dark'] .maplibregl-ctrl-attrib a { color: var(--color-ed-ink-2); }
 [data-theme='dark'] .maplibregl-ctrl-attrib-button { filter: invert(1); }
 [data-theme='dark'] .maplibregl-ctrl-scale { border-color: var(--color-ed-ink-2); }
+
+/* Consecutive plain notes in a section's 24px column gap: pull each next one up to an 8px gap. */
+.pc-note + .pc-note { margin-top: -16px; }
