@@ -4,6 +4,7 @@ import { HeaderSearch, Shell } from './components/Shell';
 import { HomeRoute } from './pages/Home';
 import { PlacesRoute } from './pages/Places';
 import { ZonalRoute } from './pages/Zonal';
+import { YakapGuide } from './pages/Yakap';
 import { TEXT_PAGES, NotFound } from './pages/TextPages';
 import { localeOf, stripLocale } from './i18n';
 
@@ -35,6 +36,7 @@ export default function App() {
   if (path === '/') page = <HomeRoute params={url.searchParams} />;
   else if (path.startsWith('/places/')) page = <PlacesRoute path={path} />;
   else if (path === '/zonal/') page = <ZonalRoute />;
+  else if (path === '/yakap/') page = <YakapGuide />;
   else {
     const Text = TEXT_PAGES[path];
     page = Text ? <Text /> : <NotFound />;

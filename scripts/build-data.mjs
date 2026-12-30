@@ -4,7 +4,7 @@
 // own files and is deliberately not touched here.
 //
 //   npm run data              build from the source files in data/raw/ (the census downloads once if missing)
-//   npm run data -- census    one dataset: census | poverty | housing | map | places | postal | facilities | air | zonal | zonal-summary | index
+//   npm run data -- census    one dataset: census | poverty | housing | map | places | postal | facilities | health | yakap | air | zonal | zonal-summary | index
 //   add --force               rebuild even when the source is unchanged
 //
 // Outputs:
@@ -17,6 +17,8 @@
 //   public/data/air/aqi.json                   air quality per sampled point, last 12 months (OpenWeather via Kaggle), for area reports
 //   public/data/places/index.json              region -> province/district -> city/municipality names and PSGC codes, for place search (MCP server)
 //   public/data/postal/zip.json                ZIP codes per city/municipality (GeoNames, CC BY 4.0), for place pages and ZIP search
+//   public/data/yakap/clinics.json             every PhilHealth-accredited YAKAP clinic (primary care), matched to its city/municipality
+//   public/data/yakap/towns/<PSGC>.json        the YAKAP clinics in one city/municipality, for area reports
 //   public/data/zonal/index.json               BIR zonal values averaged per region, province and town, with the map's colour breaks
 //   public/data/zonal/towns/<PSGC>.json        BIR zonal values for one town: every current entry, per barangay, with its source
 //   public/data/zonal/summary/<PSGC>.json      the same town's figures per barangay without the entries, for area reports and place pages
@@ -41,6 +43,7 @@ import { LEVELS, createAccumulator, kaggleSlug, mislabelled, monthsEnding, summa
 import { KINDS, PH_BBOX, Z, breaks, countFacilities, countHealth, locator, tileX, tileY } from './lib/facilities.mjs';
 import { CELL_DEG, healthCells } from './lib/health.mjs';
 import { matchZips, parseGeonames, postalDoc } from './lib/postal.mjs';
+import { clinicRecord, matchClinics, parseYakap, pdfPages } from './lib/yakap.mjs';
 import { GROUPS, GroupAcc, NEWEST_FIRST, cmpOrder, csvParser, doLabel, normClass, placeKey, rdoKey, scaleBreaks, sheetOrder, boundaryCode, boundaryTown, townSummary, zonalValue, zoneKeys } from './lib/zonal.mjs';
 import { unzipSync } from 'fflate';
 import { createGunzip } from 'node:zlib';
@@ -565,6 +568,73 @@ async function buildHealthFile(manifest) {
   swapInto(tmp, join(OUT, 'health'));
   manifest.datasets.health_points = { title: 'UP WebGIS critical facilities (health), via BetterGov.PH', page: HEALTH.page, file: `data/raw/${HEALTH.file}`, sha256: sha, built, output: 'health/', cells: keys.length, facilities: kept, skipped };
   console.log(`health: ${kept.toLocaleString('en')} facilities in ${keys.length} cells (${skipped} duplicates or unusable records skipped)`);
+  return 'updated';
+}
+
+// ---- YAKAP clinics --------------------------------------------------------------------------
+
+const YAKAP = {
+  title: 'PhilHealth list of accredited YAKAP clinics (Yaman ng Kalusugan Program, primary care)',
+  page: 'https://www.philhealth.gov.ph/partners/providers/facilities/accredited/',
+  url: 'https://www.philhealth.gov.ph/partners/providers/facilities/accredited/YAKAP.pdf',
+  file: 'philhealth-yakap.pdf',
+  overrides: join(ROOT, 'data/manual/yakap-overrides.json'),
+  // 4,300 clinics in 1,544 towns as of November 2026; PhilHealth adds clinics month by month.
+  expect: { rows: [3_500, 9_000], towns: [1_300, 1_700], unmatched: [0, 40] },
+};
+
+async function buildYakapFile(manifest) {
+  //   npm run data -- yakap            (add --force to download a fresh copy of the PDF)
+  const pdfPath = join(RAW, YAKAP.file);
+  // PhilHealth replaces the PDF in place each month, so fetch it fresh on a forced run.
+  if (FORCE) rmSync(pdfPath, { force: true });
+  await download(YAKAP.url, pdfPath, { 'user-agent': 'Mozilla/5.0 (compatible; PlaceCheck data build)' });
+  const { asOf, rows, warnings } = parseYakap(await pdfPages(readFileSync(pdfPath)));
+  check('yakap: clinics', rows.length, YAKAP.expect.rows);
+  if (!asOf) throw new Error('yakap: no "Updated as of" date in the PDF title');
+  if (warnings.length) console.log(`yakap: ${warnings.length} layout notes:\n  ${warnings.join('\n  ')}`);
+  const regions = await hierarchy(RAW, 'yakap');
+  if (!regions.length) throw new Error('no PSGC hierarchy (offline and nothing cached)');
+  const overrides = Object.fromEntries(Object.entries(JSON.parse(readFileSync(YAKAP.overrides, 'utf8')).towns).map(([k, o]) => [k, o.psgc]));
+  const { matched, unmatched, unknownHeadings } = matchClinics(rows, regions, overrides);
+  check('yakap: clinics not matched to a town', unmatched.length, YAKAP.expect.unmatched);
+  const clinics = [...matched, ...unmatched].sort((a, b) => a.no - b.no).map(clinicRecord);
+  const towns = {};
+  for (const c of clinics) if (c.psgc) (towns[c.psgc] ??= []).push(c);
+  const nTowns = Object.keys(towns).length;
+  check('yakap: towns with a clinic', nTowns, YAKAP.expect.towns);
+
+  const meta = {
+    source: 'PhilHealth, List of Accredited YAKAP Clinics',
+    sourceUrl: YAKAP.url,
+    asOf,
+    note: 'Every clinic in the PDF, in its order (no). sector is government or private. tel is as printed; phones splits it and restores the leading 0 that the source dropped from mobile numbers (10 digits) and landlines with an area code (9 digits). accreditedUntil is the expiry date. psgc and town are the city or municipality PlaceCheck matched it to from the province heading and MUNICIPALITY column (null when unmatched); municipality, province and philhealthRegion are as printed, and philhealthRegion is the PhilHealth regional office, which is not always the PSGC region.',
+  };
+  const text = JSON.stringify({ ...meta, clinics });
+  if (!FORCE && manifest.datasets.yakap && sameAs(join(OUT, 'yakap/clinics.json'), text)) {
+    console.log('yakap: same as the published file; nothing to do');
+    return 'unchanged';
+  }
+  const tmp = join(OUT, 'yakap.tmp');
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(join(tmp, 'towns'), { recursive: true });
+  writeFileSync(join(tmp, 'clinics.json'), text);
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  for (const [psgc, list] of Object.entries(towns)) {
+    const slim = list.sort(byName).map(({ name, sector, street, tel, phones, email, accreditedUntil }) => ({ name, sector, street, tel, phones, email, accreditedUntil }));
+    writeFileSync(join(tmp, 'towns', `${psgc}.json`), JSON.stringify({ source: meta.source, sourceUrl: meta.sourceUrl, asOf, psgc, town: list[0].town, clinics: slim }));
+  }
+  swapInto(tmp, join(OUT, 'yakap'));
+  const how = {};
+  for (const m of matched) how[m.how] = (how[m.how] ?? 0) + 1;
+  manifest.datasets.yakap = {
+    title: YAKAP.title, page: YAKAP.page, url: YAKAP.url, asOf, sha256: await sha256(pdfPath), built: new Date().toISOString(),
+    output: 'yakap/clinics.json, yakap/towns/<city or municipality PSGC>.json',
+    clinics: clinics.length, government: clinics.filter((c) => c.sector === 'government').length, private: clinics.filter((c) => c.sector === 'private').length,
+    towns: nTowns, matchedBy: how, unmatched: unmatched.map((r) => `${r.no} ${r.name} (${r.municipality}, ${r.province})`), unknownHeadings,
+  };
+  console.log(`yakap: ${clinics.length} clinics as of ${asOf} in ${nTowns} towns (${Object.entries(how).map(([k, v]) => `${v} by ${k}`).join(', ')})`);
+  if (unmatched.length) console.log(`yakap: ${unmatched.length} clinics matched no town:\n  ${manifest.datasets.yakap.unmatched.join('\n  ')}`);
   return 'updated';
 }
 
@@ -1097,6 +1167,7 @@ if (!only || only === 'postal') await run('postal', buildPostalFile);
 if (only === 'facilities') await run('facilities', buildFacilitiesFile);
 if (only === 'air') await run('air', buildAirFile);
 if (!only || only === 'health') await run('health', buildHealthFile);
+if (!only || only === 'yakap') await run('yakap', buildYakapFile);
 if (only === 'zonal') await run('zonal', buildZonalFile);
 if (only === 'zonal-summary') await run('zonal-summary', buildZonalSummaries);
 

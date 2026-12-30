@@ -12,6 +12,7 @@ import { airFor, type Air } from './air';
 import { liveAirAt, type LiveAir } from './waqi';
 import { healthNear, type HealthNearby } from './health';
 import { zonalFor, type ZonalHere } from './zonal';
+import { yakapFor, type YakapTown } from './yakap';
 
 export type Loadable<T> = { state: 'loading' } | { state: 'ok'; value: T } | { state: 'error'; error: string };
 
@@ -26,13 +27,14 @@ export type ReportParts = {
   poverty: Loadable<Poverty | undefined>;
   housing: Loadable<Housing | undefined>;
   zonal: Loadable<ZonalHere | undefined>;
+  yakap: Loadable<YakapTown | undefined>;
   air: Loadable<Air | undefined>;
   liveAir: Loadable<LiveAir | undefined>;
 };
 
 export const emptyReport = (): ReportParts => ({
   areas: { state: 'loading' }, hazards: { state: 'loading' }, pois: { state: 'loading' }, health: { state: 'loading' },
-  crime: { state: 'loading' }, population: { state: 'loading' }, census: { state: 'loading' }, poverty: { state: 'loading' }, housing: { state: 'loading' }, zonal: { state: 'loading' }, air: { state: 'loading' }, liveAir: { state: 'loading' },
+  crime: { state: 'loading' }, population: { state: 'loading' }, census: { state: 'loading' }, poverty: { state: 'loading' }, housing: { state: 'loading' }, zonal: { state: 'loading' }, yakap: { state: 'loading' }, air: { state: 'loading' }, liveAir: { state: 'loading' },
 });
 
 const settle = <T>(p: Promise<T>, set: (l: Loadable<T>) => void) =>
@@ -55,6 +57,7 @@ export function loadReport(p: LngLat, onUpdate: (patch: Partial<ReportParts>) =>
   settle(chain.then((c) => (c.municity ? povertyFor(c.municity.psgc) : undefined)), (poverty) => onUpdate({ poverty }));
   settle(chain.then((c) => (c.municity ? housingFor(c.municity.psgc) : undefined)), (housing) => onUpdate({ housing }));
   settle(chain.then((c) => (c.municity ? zonalFor(c.municity.psgc, c.barangay?.psgc) : undefined)), (zonal) => onUpdate({ zonal }));
+  settle(chain.then((c) => (c.municity ? yakapFor(c.municity.psgc, c.municity.name) : undefined)), (yakap) => onUpdate({ yakap }));
   // Needs the town only to prefer a point inside it, so a boundary failure still gets the nearest point.
   settle(areas.catch(() => null).then((c) => airFor(p, c?.municity?.psgc)), (air) => onUpdate({ air }));
 }

@@ -93,7 +93,8 @@ export const StatGrid = ({ children }: { children: ReactNode }) => (
 
 export function Note({ children, tone = 'plain' }: { children: ReactNode; tone?: 'plain' | 'warn' | 'error' }) {
   if (tone === 'plain')
-    return <div className="max-w-measure border-l-[3px] border-ed-rule-strong py-1 pl-4 text-[15px] leading-relaxed text-ed-ink-2">{children}</div>;
+    // Fine print: quieter than body text, and a run of notes sits close together (pc-note in index.css).
+    return <div className="pc-note max-w-measure border-l-2 border-ed-rule pl-3 text-[13px] leading-normal text-ed-ink-3">{children}</div>;
   const warn = tone === 'warn';
   return (
     <div className={`flex max-w-measure gap-3 border-l-4 bg-ed-paper-2 py-3 pl-4 pr-4 text-[15px] leading-relaxed text-ed-ink ${warn ? 'border-warning-500' : 'border-error-600'}`}>

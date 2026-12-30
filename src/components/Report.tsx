@@ -8,7 +8,8 @@ import { by, nearest, noiseEstimate, RADIUS_M, type Poi, type PoiGroup } from '.
 import { placeUrl, regionUrl, type Metric } from '../lib/crimewatch';
 import { AIR_SRC, WAQI_SRC, BOUNDARY_SRC, CW_SRC, HEALTH_SRC, NOAH_SRC, OSM_SRC, RPPI_SRC, SAE_SRC } from '../lib/sources';
 import { HEALTH_RADIUS_M } from '../lib/health';
-import { HealthNotes, HealthStats, HealthTable } from './HealthSection';
+import { HealthNotes, HealthStats, HealthTable, YakapList } from './HealthSection';
+import { YAKAP_SRC } from '../lib/yakap';
 import { AIR_LEDE, AirStats, LiveAirNow } from './AirStats';
 import { liveAirEnabled } from '../lib/waqi';
 import { HOUSING_LEDE, HousingStats } from './HousingStats';
@@ -486,7 +487,7 @@ function Schools({ parts }: { parts: ReportParts }) {
 
 function Health({ parts }: { parts: ReportParts }) {
   return (
-    <Section id="health" title={t('Hospitals and clinics')} status="live" meta={t('Mapped within {d}', { d: metres(HEALTH_RADIUS_M) })} sources={[HEALTH_SRC, OSM_SRC]}
+    <Section id="health" title={t('Hospitals and clinics')} status="live" meta={t('Mapped within {d}', { d: metres(HEALTH_RADIUS_M) })} sources={[HEALTH_SRC, OSM_SRC, YAKAP_SRC]}
       lede={t('Hospitals, clinics, birthing homes, rural health units and barangay health stations close by, nearest first.')}>
       <Async value={parts.health} loading={t('Finding hospitals and clinics')}>
         {(h) => (
@@ -495,6 +496,9 @@ function Health({ parts }: { parts: ReportParts }) {
             <HealthTable h={h} />
           </>
         )}
+      </Async>
+      <Async value={parts.yakap} loading={t('Finding YAKAP clinics')}>
+        {(y) => (y ? <YakapList y={y} /> : null)}
       </Async>
       <HealthNotes />
     </Section>

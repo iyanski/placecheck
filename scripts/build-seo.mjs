@@ -159,7 +159,7 @@ try {
   }] }, app('/'));
 
   // Text pages, rendered by the app itself.
-  for (const p of ['/methodology/', '/sources/', '/ai/', '/about/', '/privacy/', '/accessibility/']) emit(p, meta(p), app(p));
+  for (const p of ['/methodology/', '/sources/', '/ai/', '/yakap/', '/about/', '/privacy/', '/accessibility/']) emit(p, meta(p), app(p));
   emit('/data/', { ...meta('/data/'), jsonld: [{
     '@type': 'Dataset',
     name: 'Philippines 2020 census population by barangay (JSON)',
@@ -288,6 +288,7 @@ PlaceCheck is an independent, open-source civic-tech project. It is not a govern
 - [Methodology](${abs('/methodology/')}): how each figure is made and its limits
 - [Data sources](${abs('/sources/')}): every dataset, its publisher and coverage
 - [Use with AI assistants](${abs('/ai/')}): connect an MCP client to PlaceCheck
+- [PhilHealth YAKAP clinics](${abs('/yakap/')}): what YAKAP covers and how to sign up with a clinic, step by step
 - [About](${abs('/about/')})
 
 ## Open data

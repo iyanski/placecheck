@@ -9,7 +9,7 @@ import { DEFAULT_DESCRIPTION, PAGE_META, useMeta } from '../lib/seo';
 import { ArrowLink, MonoTh, Note, PageHero, StatusChip, TableWrap, Wrap, type Status } from '../components/ui';
 import { currentLocale, t } from '../i18n';
 
-function Page({ title, lede, toc, children }: { title: string; lede: ReactNode; toc: [string, string][]; children: ReactNode }) {
+export function Page({ title, lede, toc, children }: { title: string; lede: ReactNode; toc: [string, string][]; children: ReactNode }) {
   const meta = Object.values(PAGE_META).find((m) => m.title === title);
   useMeta({ title: t(title), description: t(meta?.description ?? DEFAULT_DESCRIPTION) });
   return (
@@ -34,7 +34,7 @@ function Page({ title, lede, toc, children }: { title: string; lede: ReactNode; 
   );
 }
 
-function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+export function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-6">
       <h2 id={`${id}-h`} className="mb-3 font-serif-ed text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ed-ink max-md:text-[20px]">{t(title)}</h2>
@@ -43,7 +43,7 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
   );
 }
 
-const Ext = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>;
+export const Ext = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>;
 
 // ---- Methodology ---------------------------------------------------------------------
 
