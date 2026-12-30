@@ -37,7 +37,7 @@ export function ProjectsMenu({ open, setOpen }: { open: boolean; setOpen: (open:
         <span className="font-mono-ed text-[11px] font-medium uppercase tracking-[0.12em] max-sm:hidden">{t('Other projects')}</span>
         <span className="sm:hidden">{t('Projects')}</span>
         <span className="flex items-center gap-2 sm:bg-ed-navy-ink sm:px-2.5 sm:py-1.5">
-          <span className="max-sm:hidden">BetterGov.ph</span>
+          <span className="max-sm:hidden">PlaceCheck</span>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" className={open ? 'rotate-180' : undefined}><path d="m6 9 6 6 6-6" /></svg>
         </span>
       </button>
