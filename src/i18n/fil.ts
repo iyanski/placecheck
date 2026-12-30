@@ -700,4 +700,11 @@ export const fil: Record<string, string> = {
   "No regional figure published": "Walang nailathalang bilang para sa rehiyon",
   "per 100,000, all of {region}, {year}. Philippines {v}": "kada 100,000, buong {region}, {year}. Pilipinas {v}",
   "per 100,000, all of {region}, {year}": "kada 100,000, buong {region}, {year}",
+  "Other projects": "Iba pang proyekto",
+  "Projects": "Proyekto",
+  "Other BetterGov projects": "Iba pang proyekto ng BetterGov",
+  "Data & transparency": "Datos at transparency",
+  "Public services": "Mga serbisyong pampubliko",
+  "Community & learning": "Komunidad at pag-aaral",
+  "Law & governance": "Batas at pamamahala",
 };

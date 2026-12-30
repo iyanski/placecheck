@@ -700,4 +700,11 @@ export const ceb: Record<string, string> = {
   "No regional figure published": "Walay gipatik nga numero para sa rehiyon",
   "per 100,000, all of {region}, {year}. Philippines {v}": "kada 100,000, tibuok {region}, {year}. Pilipinas {v}",
   "per 100,000, all of {region}, {year}": "kada 100,000, tibuok {region}, {year}",
+  "Other projects": "Ubang proyekto",
+  "Projects": "Proyekto",
+  "Other BetterGov projects": "Ubang proyekto sa BetterGov",
+  "Data & transparency": "Datos ug transparency",
+  "Public services": "Mga serbisyo publiko",
+  "Community & learning": "Komunidad ug pagkat-on",
+  "Law & governance": "Balaod ug pagdumala",
 };
