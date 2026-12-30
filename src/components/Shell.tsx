@@ -4,6 +4,7 @@ import { Link, navigate } from '../lib/router';
 import { reportUrl, searchUrl } from '../lib/urls';
 import { SearchBox } from './SearchBox';
 import { Wrap } from './ui';
+import { ProjectsMenu } from './ProjectsMenu';
 import { ConsentBar } from './ConsentBar';
 import { openConsent } from '../lib/consent';
 import { currentLocale, LOCALE_INFO, LOCALES, t } from '../i18n';
@@ -79,18 +80,19 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
 
 export function Shell({ path, search, children }: { path: string; search: ReactNode; children: ReactNode }) {
   const [menu, setMenu] = useState(false);
+  const [projects, setProjects] = useState(false);
   useEffect(() => {
     if (!menu) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [menu]);
-  // Close the menu on navigation.
-  useEffect(() => setMenu(false), [path]);
+  // Close the menus on navigation.
+  useEffect(() => { setMenu(false); setProjects(false); }, [path]);
   return (
     <div className="flex min-h-screen flex-col font-sans-ed">
       <a href="#main" className="skip-link">{t('Skip to main content')}</a>
-      <header role="banner" className="border-b-2 border-ed-navy-ink bg-ed-paper">
+      <header role="banner" className="relative border-b-2 border-ed-navy-ink bg-ed-paper">
         <div className="bg-ed-navy-2 text-white">
           <Wrap className="flex items-start gap-3 py-2 text-[13px] leading-snug md:items-center max-md:text-[12px]">
             <span className="inline-flex shrink-0 items-center border border-white bg-white px-2 py-[3px] font-mono-ed text-[10px] font-semibold uppercase tracking-[0.14em] text-ed-navy-2 max-sm:hidden">{t('Independent')}</span>
@@ -128,6 +130,7 @@ export function Shell({ path, search, children }: { path: string; search: ReactN
             </div>
             <div className="flex items-center gap-3.5 max-md:gap-2">
               <div className="w-[380px] max-lg:hidden">{search}</div>
+              <ProjectsMenu open={projects} setOpen={(o) => { setProjects(o); if (o) setMenu(false); }} />
               <button type="button" aria-expanded={menu} aria-controls="mobile-nav" onClick={() => setMenu((m) => !m)}
                 className="hidden h-11 items-center border border-ed-line px-4 text-[14px] font-semibold text-ed-ink hover:bg-ed-navy-tint max-lg:inline-flex">
                 {menu ? t('Close') : t('Menu')}
